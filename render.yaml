@@ -1,0 +1,46 @@
+# Existing database quiz-manhnhom-db must be in the selected workspace.
+# This Blueprint creates only the API; it does not recreate or delete that database.
+# After the first successful deployment, set SPRING_SQL_INIT_MODE=never and
+# SEED_ENABLED=false, then deploy again. Keep auto-sync disabled during setup.
+services:
+  - type: web
+    name: quiz-manhnhom-api
+    runtime: docker
+    repo: https://github.com/BigBoss1208/quiz_app
+    branch: main
+    region: singapore
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeployTrigger: off
+    healthCheckPath: /api/nhom-mon
+    envVars:
+      - key: DB_URL
+        value: jdbc:postgresql://dpg-dca4n42vcj2c73df0170-a:5432/quiz_manhnhom?sslmode=require
+      - key: DB_USERNAME
+        fromDatabase:
+          name: quiz-manhnhom-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: quiz-manhnhom-db
+          property: password
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DDL_AUTO
+        value: validate
+      - key: SPRING_SQL_INIT_MODE
+        value: always
+      - key: SPRING_SQL_INIT_SCHEMA_LOCATIONS
+        value: classpath:db/bootstrap/empty-postgres.sql
+      - key: SPRING_SQL_INIT_ENCODING
+        value: UTF-8
+      - key: SEED_ENABLED
+        value: "true"
+      - key: SEED_ADMIN_PASSWORD
+        generateValue: true
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://quiz-app.quangmanh12082005.workers.dev
+      - key: JAVA_TOOL_OPTIONS
+        value: -XX:MaxRAMPercentage=65.0 -XX:+UseSerialGC
