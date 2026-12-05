@@ -10,9 +10,11 @@
 - Dữ liệu khởi tạo: 3 nhóm môn, 6 chủ đề, 124 câu hỏi từ QuestionSeeder có sẵn. Tài khoản Admin là `admin`; mật khẩu ngẫu nhiên nằm trong biến `SEED_ADMIN_PASSWORD` của Environment trên service mới. Không ghi mật khẩu vào Git hoặc báo cáo.
 - Blueprint `exs-dca4t7p7lnhs73ac3f70`, file `render.yaml`, auto-sync và auto-deploy đều tắt. Database chỉ được tham chiếu, không do Blueprint tạo lại. Secret do Render sinh hoặc lấy qua `fromDatabase`.
 - Deploy đầu `dep-dca4temk1f9s738popcg` và deploy tắt bootstrap `dep-dca4vdrm8hqs73aa4hpg` đều Live. Commit thứ hai: `f87e827`.
-- Kiểm tra thực tế API: nhóm/chủ đề HTTP 200; đăng ký, đăng nhập, nộp bài chấm 100 điểm cho một câu đúng; lưu `ket_qua_chi_tiet`; USER và khách bị từ chối API Admin (403); CORS đúng domain Worker. Một tài khoản QA và một bài nộp được giữ trong database mới. Chưa kiểm thử đăng nhập Admin Production vì chưa đọc mật khẩu Render sinh.
+- Kiểm tra thực tế API: nhóm/chủ đề HTTP 200; đăng ký, đăng nhập, nộp bài chấm 100 điểm cho một câu đúng; lưu `ket_qua_chi_tiet`; USER và khách bị từ chối API Admin (403); CORS đúng domain Worker. Một tài khoản QA và các bài nộp kiểm thử được giữ trong database mới. Bài browser chọn nhanh một câu được 300 điểm theo công thức thưởng thời gian; đã kiểm tra số điểm hiển thị cuối cùng khớp response Backend. Chưa kiểm thử đăng nhập Admin Production vì chưa đọc mật khẩu Render sinh.
 - Kiểm thử trước deploy: 51 test Backend và Maven package đạt; 17 test Frontend, TypeScript và build trỏ API mới đạt.
-- Source Frontend đã đổi sang API mới. Chỉ kết luận website Production chuyển xong sau khi Wrangler được xác thực, deploy bản build và kiểm tra trực tiếp; HTTP 200 Backend không thay thế bước này.
+- Frontend đã deploy giữ nguyên domain Worker, version cuối `91d155c5-90b3-48bd-bd64-36f95157a8c6`. Đã xác thực đúng tài khoản Cloudflare trước phát hành.
+- Kiểm thử trình duyệt Production: tải 6 chủ đề từ API mới; chọn đáp án, đánh dấu, chuyển câu, nộp bài và xem kết quả đạt. Không có JS error/API lỗi; không tràn ngang ở 1366/1440/1920/390px. SQL đối chiếu xác nhận bài nộp có snapshot. Biên nhận riêng trong `backend/qa-results/render-move-*.json`, không chứa token/mật khẩu.
+- Một phiên deploy khác ghi đè bản Frontend ban đầu. Người dùng đã xác nhận dừng phiên đó; sau phát hành lại đã xác minh HTML và browser chỉ gọi `quiz-manhnhom-api.onrender.com`. Giữ một phiên phát hành tại một thời điểm để tránh ghi đè.
 
 ## Gate trước deploy Production
 
