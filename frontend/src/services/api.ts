@@ -3,7 +3,7 @@
 // Production: lấy từ biến môi trường VITE_API_URL
 
 const BASE_URL =
-  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://quiz-app-10-kln9.onrender.com/api' : 'http://localhost:8080/api');
+  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://quiz-manhnhom-api.onrender.com/api' : 'http://localhost:8080/api');
 
 export interface AuthUser {
   token: string;

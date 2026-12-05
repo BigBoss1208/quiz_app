@@ -1,7 +1,7 @@
 # Existing database quiz-manhnhom-db must be in the selected workspace.
 # This Blueprint creates only the API; it does not recreate or delete that database.
-# After the first successful deployment, set SPRING_SQL_INIT_MODE=never and
-# SEED_ENABLED=false, then deploy again. Keep auto-sync disabled during setup.
+# Initial bootstrap completed. Keep SQL initialization and sample seed disabled
+# for normal deployments. Never run the empty-database script on an existing DB.
 services:
   - type: web
     name: quiz-manhnhom-api
@@ -31,13 +31,13 @@ services:
       - key: DDL_AUTO
         value: validate
       - key: SPRING_SQL_INIT_MODE
-        value: always
+        value: never
       - key: SPRING_SQL_INIT_SCHEMA_LOCATIONS
         value: classpath:db/bootstrap/empty-postgres.sql
       - key: SPRING_SQL_INIT_ENCODING
         value: UTF-8
       - key: SEED_ENABLED
-        value: "true"
+        value: "false"
       - key: SEED_ADMIN_PASSWORD
         generateValue: true
       - key: CORS_ALLOWED_ORIGINS
