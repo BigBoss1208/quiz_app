@@ -1,5 +1,19 @@
 # Quiz ManhNhom — release C/D
 
+## Tài khoản Render mới ngày 06/12/2026
+
+- Workspace: `tea-dca4me17lnhs73abh2gg`.
+- Backend mới: `https://quiz-manhnhom-api.onrender.com`, service `srv-dca4teek1f9s738poofg`, Free, Singapore.
+- PostgreSQL mới: `quiz-manhnhom-db`, instance `dpg-dca4n42vcj2c73df0170-a`, Free, PostgreSQL 18. Hạn Free hiển thị theo giờ Việt Nam: 05/01/2027.
+- Người dùng đã xác nhận dùng database mới, không chuyển dữ liệu cũ. Không xóa tài nguyên cũ.
+- Khởi tạo một lần bằng `db/bootstrap/empty-postgres.sql` với SQL init, giữ `DDL_AUTO=validate`. Script từ chối database đã có bảng Quiz. Sau lần đầu thành công, đã đặt `SPRING_SQL_INIT_MODE=never`, `SEED_ENABLED=false` và deploy lại thành công.
+- Dữ liệu khởi tạo: 3 nhóm môn, 6 chủ đề, 124 câu hỏi từ QuestionSeeder có sẵn. Tài khoản Admin là `admin`; mật khẩu ngẫu nhiên nằm trong biến `SEED_ADMIN_PASSWORD` của Environment trên service mới. Không ghi mật khẩu vào Git hoặc báo cáo.
+- Blueprint `exs-dca4t7p7lnhs73ac3f70`, file `render.yaml`, auto-sync và auto-deploy đều tắt. Database chỉ được tham chiếu, không do Blueprint tạo lại. Secret do Render sinh hoặc lấy qua `fromDatabase`.
+- Deploy đầu `dep-dca4temk1f9s738popcg` và deploy tắt bootstrap `dep-dca4vdrm8hqs73aa4hpg` đều Live. Commit thứ hai: `f87e827`.
+- Kiểm tra thực tế API: nhóm/chủ đề HTTP 200; đăng ký, đăng nhập, nộp bài chấm 100 điểm cho một câu đúng; lưu `ket_qua_chi_tiet`; USER và khách bị từ chối API Admin (403); CORS đúng domain Worker. Một tài khoản QA và một bài nộp được giữ trong database mới. Chưa kiểm thử đăng nhập Admin Production vì chưa đọc mật khẩu Render sinh.
+- Kiểm thử trước deploy: 51 test Backend và Maven package đạt; 17 test Frontend, TypeScript và build trỏ API mới đạt.
+- Source Frontend đã đổi sang API mới. Chỉ kết luận website Production chuyển xong sau khi Wrangler được xác thực, deploy bản build và kiểm tra trực tiếp; HTTP 200 Backend không thay thế bước này.
+
 ## Gate trước deploy Production
 
 Auto-Deploy Render đã được người dùng xác nhận tắt trước khi push. Giữ tắt cho tới khi migration được phê duyệt riêng và Backend kiểm tra schema thành công.
@@ -41,6 +55,6 @@ E2E tích hợp chạy riêng bằng `mvn -Dtest=FullStackQaIT test`: nó tạo 
 
 Backend dùng Dockerfile hiện có: Maven build Java 17, Java 17 runtime. Không thay cấu trúc hosting. Render cần deploy commit SHA cụ thể qua phương thức service đang cấu hình sau khi qua gate.
 
-Frontend `.env.production` chỉ chứa API URL công khai `https://quiz-app-10-kln9.onrender.com/api`. Chạy build rồi kiểm tra bundle, tiếp theo `wrangler deploy` từ thư mục frontend khi tài khoản đã xác thực. `wrangler.jsonc` tiếp tục tên worker quiz-app, assets dist.
+Frontend `.env.production` chỉ chứa API URL công khai `https://quiz-manhnhom-api.onrender.com/api`. Chạy build rồi kiểm tra bundle, tiếp theo `wrangler deploy` từ thư mục frontend khi tài khoản đã xác thực. `wrangler.jsonc` tiếp tục tên worker quiz-app, assets dist.
 
-URL kiểm tra: https://quiz-app.quangmanh12082005.workers.dev/ và https://quiz-app-10-kln9.onrender.com/api/chude/thongke . HTTP 200 HTML không thay thế kiểm tra chức năng/API.
+URL kiểm tra: https://quiz-app.quangmanh12082005.workers.dev/ và https://quiz-manhnhom-api.onrender.com/api/chude/thongke . HTTP 200 HTML không thay thế kiểm tra chức năng/API.
