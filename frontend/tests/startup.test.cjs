@@ -14,19 +14,19 @@ const json=()=>new Response('[]',{headers:{'content-type':'application/json'}});
 const fast={timeoutMs:50,retryDelayMs:1,attempts:3};
 
 test('startup budget accommodates Render cold start beyond the former 20 seconds',()=>{
- assert.ok(STARTUP_TIMEOUT_MS>20_000);assert.ok(STARTUP_BUDGET_MS>=120_000);
+ assert.ok(STARTUP_TIMEOUT_MS>20_000);assert.ok(STARTUP_BUDGET_MS>=180_000);
 });
-test('immediate wake responses keep recovering for 105 seconds within a bounded deadline',async(t)=>{
+test('immediate wake responses keep recovering for 165 seconds within a bounded deadline',async(t)=>{
  t.mock.timers.enable({apis:['setTimeout','Date']});
  const client=load('services/startupFetch.ts');let calls=0;
  const pending=client.fetchStartupResource('https://api.test/',{}, {fetcher:async()=>{
-  calls++;return Date.now()<105_000?new Response('',{status:503}):json();
+  calls++;return Date.now()<165_000?new Response('',{status:503}):json();
  }});
- for(let elapsed=0;elapsed<=105_000;elapsed+=5000){
+ for(let elapsed=0;elapsed<=165_000;elapsed+=5000){
   for(let i=0;i<10;i++)await Promise.resolve();
-  if(elapsed<105_000)t.mock.timers.tick(5000);
+  if(elapsed<165_000)t.mock.timers.tick(5000);
  }
- assert.equal((await pending).status,200);assert.ok(calls>3);assert.equal(Date.now(),105_000);
+ assert.equal((await pending).status,200);assert.ok(calls>3);assert.equal(Date.now(),165_000);
 });
 test('immediate failures stop at the recovery deadline',async(t)=>{
  t.mock.timers.enable({apis:['setTimeout','Date']});
@@ -36,7 +36,7 @@ test('immediate failures stop at the recovery deadline',async(t)=>{
   for(let i=0;i<10;i++)await Promise.resolve();
   if(elapsed<STARTUP_BUDGET_MS)t.mock.timers.tick(5000);
  }
- assert.match(await result,/Máy chủ/);assert.ok(calls<20);assert.equal(Date.now(),STARTUP_BUDGET_MS);
+ assert.match(await result,/Máy chủ/);assert.ok(calls<25);assert.equal(Date.now(),STARTUP_BUDGET_MS);
 });
 test('temporary HTTP errors, network errors and HTML wake page recover to JSON',async()=>{
  for(const first of [()=>new Response('',{status:503}),()=>new Response('Waking up',{headers:{'content-type':'text/html'}}),()=>{throw new TypeError('network failed');}]){

@@ -1,6 +1,6 @@
 // Only public discovery GETs use this policy. Writes must never be replayed.
 export const STARTUP_TIMEOUT_MS = 45_000;
-export const STARTUP_BUDGET_MS = 135_000;
+export const STARTUP_BUDGET_MS = 180_000;
 const TEMPORARY_STATUSES = new Set([408, 425, 429, 502, 503, 504]);
 const UNAVAILABLE = 'Máy chủ chưa phản hồi sau khi thử kết nối. Bạn có thể thử lại sau ít giây.';
 
