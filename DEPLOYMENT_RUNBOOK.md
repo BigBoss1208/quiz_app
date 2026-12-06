@@ -1,5 +1,19 @@
 # Quiz ManhNhom — release C/D
 
+## Trang chủ ảnh mèo và sửa lỗi tải website — 06/12/2026
+
+- Code: `5e0eb42`, `a11818a` đã push `main`. Chỉ phát hành Frontend; không sửa/deploy Backend, API server hoặc database trong đợt này. Không cần migration.
+- Nguyên nhân: bundle đang chạy gọi Backend Render cũ, giới hạn tải chủ đề 20 giây và màn hình chờ/lỗi che toàn bộ ứng dụng. Public GET còn gửi JWT cũ và Content-Type JSON không cần thiết.
+- Đã giữ trang chủ/header/đăng nhập/AI hiển thị khi tải dữ liệu; thêm trạng thái và Thử lại trong khu vực chủ đề. Hai GET công khai bỏ JWT, phục hồi có giới hạn 180 giây, timeout mỗi lần tối đa 45 giây, chờ 5/10 giây giữa các lần thử. Không tự gửi lại POST/PUT/PATCH/DELETE. Một lần kiểm thử Production lạnh vượt 135 giây nên đã nâng giới hạn lên 180 giây; test đồng hồ giả kiểm chứng phục hồi sau 165 giây và dừng đúng deadline.
+- Header dùng ảnh mặt mèo; hero dùng nguyên hai ảnh gốc từ thư mục `anhmeo`, hòa bằng CSS mask/gradient. Nội dung, quote, nút, tìm kiếm và các thẻ giữ dữ liệu thật. Nút AI tự tránh ô tìm kiếm trong trang chủ. Admin/trang làm bài không đổi giao diện hoặc logic.
+- File thay đổi: `frontend/src/App.tsx`; `frontend/src/screens/HomeScreen.tsx`, `HomeScreen.css`; `frontend/src/services/api.ts`, `startupFetch.ts`; `frontend/tests/startup.test.cjs`; `frontend/scripts/check-production.cjs`; `frontend/wrangler.jsonc`; ba ảnh `frontend/public/images/cat-blue-eyes.jpg`, `cat-duo.jpg`, `cat-logo.png`.
+- Wrangler luôn build mới và kiểm tra bundle chỉ dùng `https://quiz-manhnhom-api.onrender.com/api`; từ chối localhost và host Render cũ. Phát hành từ checkout riêng, giữ nguyên các thay đổi analytics cục bộ khác chưa commit.
+- Kiểm thử bản phát hành: 26 test đạt; TypeScript, Vite build và kiểm tra artifact đạt. Browser local đạt 1920×1080, 1366×768, 1440×900, 1920×720, 1366×650, 1024×768, 768×1024, 440×956, 390×844; không tràn ngang hoặc AI che ô tìm kiếm. Tình huống API trễ 21 giây, JWT cũ, lỗi rồi Thử lại, và tải muộn không chuyển khỏi Login đều đạt.
+- Cloudflare cuối: Worker `quiz-app`, version `0bd5a7bb-c197-457a-909f-c102420af833`, 100% lưu lượng. Bundle `/assets/index-BK7KCDK6.js`; domain giữ nguyên `https://quiz-app.quangmanh12082005.workers.dev/`. Một tiến trình deploy khác đã ghi đè trong lúc kiểm tra; sau khi người dùng xác nhận dừng toàn bộ deploy khác, đã phát hành lại và đối chiếu version/HTML/browser.
+- Production kiểm tra lúc 09:41 ngày 06/12/2026 (GMT+7): HTML/ba ảnh HTTP 200, hash ảnh khớp nguyên bản; API chủ đề 200 với 6 chủ đề và CORS đúng domain. Browser đạt 1920/1366/1440/1024/768/440/390px, tìm kiếm, lọc nhóm, mở/đóng khung AI, mở Login, tải câu hỏi thật, chọn đáp án, đánh dấu, chuyển câu, mở/hủy xác nhận nộp và thoát về Home. API chơi không lộ đáp án đúng/giải thích trước nộp; khách gọi API Admin nhận 403. Không có JS error/API lỗi trong lượt kiểm tra cuối; không gửi thao tác ghi dữ liệu Production.
+- Giới hạn: kiểm tra iPhone bằng viewport/UA trên Chromium, chưa chạy Safari/iPhone thật; kiểm tra AI đến bước mở khung, chưa gửi yêu cầu sinh câu trả lời. Đợt này không kiểm thử lại đăng nhập Admin/CRUD hoặc tạo bản nộp Production mới. Render Free vẫn có thời gian khởi động khi ngủ. `npm audit` còn cảnh báo high ở Vite devDependency hiện có; chưa nâng dependency trong phạm vi này.
+- Biên nhận/screenshot riêng ở `backend/qa-results/home-cats-*`, `home-startup-browser.json`, `cloudflare-release-state.json`; không chứa token/mật khẩu. Một lệnh Wrangler chạy nhầm thư mục cha đã được dừng giữa upload; kiểm tra API Cloudflare xác nhận không tạo Worker ngoài ý muốn. Chỉ Worker `quiz-app` được phát hành.
+
 ## Tài khoản Render mới ngày 06/12/2026
 
 - Workspace: `tea-dca4me17lnhs73abh2gg`.
