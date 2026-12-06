@@ -31,7 +31,7 @@ test('customer plays all kinds, flags, countdown, F5 draft and submit modal',asy
   await page.getByRole('heading',{name:'QA Demo',exact:true}).click();await expect(page.getByRole('heading',{name:'QA: Thủ đô Việt Nam?'})).toBeVisible();
   if (page.viewportSize()!.width >= 1024) {
     const main=await page.locator('.quiz-main').boundingBox(); const side=await page.locator('.quiz-sidebar').boundingBox(); const layout=await page.locator('.quiz-layout').boundingBox();
-    expect(main!.width/(main!.width+side!.width)).toBeCloseTo(.67,2); expect(side!.x).toBeGreaterThan(main!.x+main!.width); expect(layout!.width).toBeGreaterThan(page.viewportSize()!.width*.94);
+    expect(main!.width/(main!.width+side!.width)).toBeCloseTo(.65,2); expect(side!.x).toBeGreaterThan(main!.x+main!.width); expect(layout!.width).toBeGreaterThan(page.viewportSize()!.width*.94);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.screenshot({path:`test-results/quiz-${test.info().project.name}.png`,fullPage:true});
@@ -44,8 +44,11 @@ test('customer plays all kinds, flags, countdown, F5 draft and submit modal',asy
   for(const word of ['我','学习','中文'])await page.getByRole('button',{name:word,exact:true}).click();
   await page.getByRole('button',{name:/Nộp bài/}).first().click();await expect(page.getByRole('heading',{name:/Nộp bài|nộp bài/})).toBeVisible();await page.getByRole('button',{name:'Xác nhận nộp bài',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Xem lại bài làm'})).toBeVisible();
-  await page.getByRole('button',{name:'🎮 Chủ đề khác',exact:true}).click(); await page.getByRole('button',{name:'Kết quả',exact:true}).click(); await expect(page.getByRole('heading',{name:'Xem lại bài làm'})).toBeVisible();
-  await page.getByRole('button',{name:'🎮 Chủ đề khác',exact:true}).click(); await page.getByRole('button',{name:'Tài khoản',exact:true}).click(); await page.getByRole('button',{name:'Đăng xuất',exact:true}).click(); await expect(page.getByRole('button',{name:'Kết quả',exact:true})).toBeDisabled(); expect(errors).toEqual([]);
+  await expect(page.locator('.result-score-value')).not.toHaveText('0');
+  await expect(page.locator('.result-review article')).toHaveCount(3);
+  await page.screenshot({path:`test-results/result-cats-${test.info().project.name}.png`,fullPage:true});
+  await page.getByRole('button',{name:/Quay về trang chủ/}).click(); await page.getByRole('button',{name:'Kết quả',exact:true}).click(); await expect(page.getByRole('heading',{name:'Xem lại bài làm'})).toBeVisible();
+  await page.getByRole('button',{name:/Quay về trang chủ/}).click(); await page.getByRole('button',{name:'Tài khoản',exact:true}).click(); await page.getByRole('button',{name:'Đăng xuất',exact:true}).click(); await expect(page.getByRole('button',{name:'Kết quả',exact:true})).toBeDisabled(); expect(errors).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 test('admin can edit groups, three question types and preview DOCX import',async({page,request})=>{

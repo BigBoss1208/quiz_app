@@ -1,0 +1,281 @@
+.home-closing-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 218px;
+  padding: 28px 42px;
+  border: 1px solid #9d52e3;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 68% 100%, #a02be0a8, transparent 55%), linear-gradient(110deg, #302075, #5326a4);
+  overflow: hidden;
+  isolation: isolate;
+}
+.home-closing-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(156deg, transparent 67%, #b67aff15 67%, #b67aff05 80%, transparent 80%);
+  pointer-events: none;
+}
+.home-closing-banner-copy {
+  position: relative;
+  z-index: 2;
+  width: 65%;
+}
+.home-closing-banner h2 {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 2.4vw, 36px);
+  font-weight: 900;
+  line-height: 1.3;
+}
+.home-closing-banner p {
+  color: #ece4ff;
+  margin: 0 0 20px;
+  font-size: clamp(14px, 1.3vw, 19px);
+  line-height: 1.6;
+}
+.home-closing-banner .home-primary {
+  min-height: 44px;
+  border-radius: 26px;
+  padding: 10px 25px;
+  font-size: 16px;
+  gap: 12px;
+  background: linear-gradient(110deg, #863cff, #a64bf1);
+  box-shadow: none;
+}
+.home-closing-banner-art {
+  position: absolute;
+  bottom: -2px;
+  right: 3%;
+  width: 37%;
+  height: 100%;
+  pointer-events: none;
+}
+.home-closing-banner-art img {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: right bottom;
+}
+.home-closing-heart,
+.home-closing-spark {
+  position: absolute;
+  z-index: 1;
+  font-weight: 800;
+  line-height: 1;
+}
+.home-closing-heart {
+  left: 7%;
+  top: 12%;
+  color: #e186ff;
+  font-size: 48px;
+  transform: rotate(-15deg);
+}
+.home-closing-spark {
+  right: -1%;
+  top: 15%;
+  color: #f9d554;
+  font-size: 36px;
+  transform: rotate(12deg);
+}
+.home-closing-stats {
+  margin: 25px 0 34px;
+}
+.home-closing-stats h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(23px, 2vw, 30px);
+}
+.home-closing-stats h2 > svg {
+  width: 28px;
+  height: 28px;
+  color: #bb82f2;
+}
+.home-closing-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.home-closing-stat {
+  --stat-accent: #4093ff;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 20px;
+  min-height: 112px;
+  padding: 18px 22px;
+  border: 1px solid var(--stat-accent);
+  border-radius: 18px;
+  background: linear-gradient(130deg, #12346c, #102039);
+}
+.home-closing-stat-1 {
+  --stat-accent: #9251e2;
+  background: linear-gradient(130deg, #302064, #1c173c);
+}
+.home-closing-stat-2 {
+  --stat-accent: #b44aa7;
+  background: linear-gradient(130deg, #4a1f49, #261c33);
+}
+.home-closing-stat-3 {
+  --stat-accent: #15a391;
+  background: linear-gradient(130deg, #0c4446, #10252e);
+}
+.home-closing-stat i {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  border-radius: 19px;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--stat-accent) 65%, transparent), color-mix(in srgb, var(--stat-accent) 24%, transparent));
+  color: #bed9ff;
+}
+.home-closing-stat-1 i { color: #d8bcff; }
+.home-closing-stat-2 i { color: #f295e3; }
+.home-closing-stat-3 i { color: #8ef6cc; }
+.home-closing-stat svg { width: 39px; height: 39px; }
+.home-closing-stat > div { min-width: 0; }
+.home-closing-stat span {
+  display: block;
+  color: #f1edff;
+  font-size: clamp(13px, 1.2vw, 18px);
+  line-height: 1.4;
+  margin-bottom: 5px;
+}
+.home-closing-stat strong {
+  display: block;
+  font-size: clamp(28px, 2.7vw, 40px);
+  line-height: 1.1;
+  font-weight: 900;
+}
+.home-closing-footer {
+  position: relative;
+  border-top: 1px solid #393558;
+  background: #0d1025;
+  color: #c4c4d8;
+  overflow: hidden;
+}
+.home-closing-footer-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 200px;
+  gap: 35px;
+}
+.home-closing-footer-cat {
+  position: relative;
+  align-self: stretch;
+  flex: 0 0 24%;
+  z-index: 1;
+}
+.home-closing-footer-cat img {
+  width: 100%;
+  height: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  object-position: left bottom;
+}
+.home-closing-email {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  margin-left: 9%;
+  padding: 14px 0 14px 54px;
+  border-left: 1px solid #9958e6;
+  color: #f8fafc;
+  font-size: clamp(18px, 1.9vw, 29px);
+  font-weight: 900;
+  line-height: 1.4;
+}
+.home-closing-email span { overflow-wrap: anywhere; }
+.home-closing-email svg { flex: 0 0 auto; width: 38px; height: 38px; color: #bd87ff; }
+.home-closing-email:hover { color: #ddafff; }
+.home-closing-paw {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  color: #7955b0;
+  opacity: .85;
+}
+.home-closing-paw-left { left: 25%; top: 44%; transform: rotate(-12deg); }
+.home-closing-paw-right { right: 4%; top: 52%; transform: rotate(18deg); }
+.home-closing-footer-wave {
+  position: absolute;
+  inset: 38% 0 0;
+  width: 100%;
+  height: 90px;
+  color: #8751ce;
+  pointer-events: none;
+  opacity: .7;
+}
+.home-closing-privacy {
+  padding-bottom: 18px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #9295b3;
+}
+.home-closing-privacy summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.home-closing-privacy details[open] { max-width: 820px; }
+@media (max-width: 1100px) {
+  .home-closing-banner { padding: 24px 30px; min-height: 200px; }
+  .home-closing-banner-copy { width: 67%; }
+  .home-closing-stat-grid { gap: 12px; }
+  .home-closing-stat { gap: 12px; padding: 16px 12px; }
+  .home-closing-stat i { width: 48px; height: 48px; border-radius: 14px; }
+  .home-closing-stat svg { width: 30px; height: 30px; }
+  .home-closing-email { margin-left: 3%; padding-left: 28px; gap: 12px; }
+  .home-closing-footer-inner { gap: 20px; }
+  .home-closing-paw-right { display: none; }
+}
+@media (max-width: 800px) {
+  .home-closing-banner-copy { width: 73%; }
+  .home-closing-banner h2 { font-size: 24px; }
+  .home-closing-banner-art { width: 35%; right: -3%; }
+  .home-closing-heart { font-size: 34px; top: 28%; }
+  .home-closing-spark { display: none; }
+  .home-closing-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-closing-stat { padding: 16px 18px; min-height: 100px; gap: 18px; }
+  .home-closing-stat span { font-size: 14px; }
+  .home-closing-stat strong { font-size: 32px; }
+  .home-closing-footer-inner { min-height: 160px; }
+  .home-closing-footer-cat { flex-basis: 27%; }
+  .home-closing-footer-cat img { max-height: 160px; }
+  .home-closing-paw-left { display: none; }
+  .home-closing-email { margin: 0; padding-left: 20px; font-size: 18px; }
+  .home-closing-email svg { width: 29px; height: 29px; }
+}
+@media (max-width: 520px) {
+  .home-closing-banner { min-height: 275px; padding: 22px 20px 95px; align-items: flex-start; border-radius: 16px; }
+  .home-closing-banner-copy { width: 100%; }
+  .home-closing-banner h2 { font-size: 24px; max-width: 300px; }
+  .home-closing-banner p { font-size: 13px; margin-bottom: 15px; max-width: 260px; }
+  .home-closing-banner .home-primary { min-height: 44px; font-size: 13px; padding: 10px 18px; }
+  .home-closing-banner-art { width: 53%; height: 120px; right: -2%; }
+  .home-closing-heart { left: 12%; top: 2%; font-size: 28px; }
+  .home-closing-stats { margin: 24px 0; }
+  .home-closing-stats h2 { font-size: 23px; }
+  .home-closing-stat-grid { gap: 10px; }
+  .home-closing-stat { min-height: 108px; padding: 14px 10px; gap: 9px; border-radius: 14px; }
+  .home-closing-stat i { width: 40px; height: 44px; border-radius: 12px; }
+  .home-closing-stat svg { width: 27px; height: 27px; }
+  .home-closing-stat span { font-size: 12px; }
+  .home-closing-stat strong { font-size: 30px; }
+  .home-closing-footer-inner { min-height: 210px; padding-top: 14px; padding-bottom: 24px; align-items: center; flex-direction: column; gap: 12px; }
+  .home-closing-footer-cat { width: 130px; height: 100px; flex: 0 0 100px; align-self: center; }
+  .home-closing-footer-cat img { max-height: 100px; object-position: center bottom; }
+  .home-closing-email { border: 0; padding: 0; gap: 10px; font-size: clamp(14px, 3.8vw, 18px); }
+  .home-closing-email svg { width: 25px; height: 25px; }
+  .home-closing-footer-wave { top: 20%; height: 100px; }
+  .home-closing-privacy { font-size: 10px; padding-bottom: 20px; }
+}

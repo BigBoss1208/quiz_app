@@ -22,7 +22,7 @@ test('desktop viewport with 50–200 questions and long content', async ({ brows
       const scrolls=(s:string)=>{const e=document.querySelector(s)!;return e.scrollHeight>e.clientHeight;};
       return {ratio:a.width/(a.width+b.width),overflow:document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight+1,header:visible('.quiz-header'),submit:visible('.quiz-submit-sidebar'),footer:visible('.quiz-navigation'),navScroll:scrolls('.quiz-question-list'),contentScroll:scrolls('.quiz-question-transition')};
     });
-    expect(m.ratio).toBeCloseTo(.67,2); expect(m.overflow).toBe(false);
+    expect(m.ratio).toBeCloseTo(.65,2); expect(m.overflow).toBe(false);
     expect(m.header).toBe(true); expect(m.submit).toBe(true); expect(m.footer).toBe(true);
     if(count===200) { expect(m.navScroll).toBe(true); expect(m.contentScroll).toBe(true); }
     await page.locator('.quiz-question-number').last().scrollIntoViewIfNeeded();

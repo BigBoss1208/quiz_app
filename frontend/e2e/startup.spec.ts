@@ -1,20 +1,21 @@
 import { test, expect } from '@playwright/test';
 
-test('unresponsive topics request ends with retry and recovers', async ({ page }) => {
+test('failed topics leaves Home usable and retry recovers', async ({ page }) => {
   let recover = false;
   await page.route('**/api/chude/thongke', async route => {
     if (recover) await route.fulfill({ json: [] });
-    // Leave the first request pending to exercise the actual browser timeout.
+    else await route.fulfill({ status: 400, json: {message:'Controlled QA error'} });
   });
   await page.route('**/api/nhom-mon', route => route.fulfill({ json: [] }));
   await page.goto('/');
-  await expect(page.getByRole('status')).toContainText('Đang tải dữ liệu');
+  await expect(page.locator('#home-heading')).toContainText('Hãy nói cho tôi nghe');
+  await expect(page.getByRole('button',{name:'Đăng nhập',exact:true})).toBeVisible();
   const retry = page.getByRole('button', { name: 'Thử lại', exact: true });
-  await expect(retry).toBeVisible({ timeout: 25000 });
+  await expect(retry).toBeVisible();
   recover = true;
   await retry.click();
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Học thông minh');
-  await expect(page.getByText('Đang tải dữ liệu...', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Hãy nói cho tôi nghe');
+  await expect(page.getByRole('button',{name:'Thử lại',exact:true})).toHaveCount(0);
 });
 
 test('expired stored Admin session is not treated as logged in', async ({ page }) => {

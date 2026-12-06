@@ -4,6 +4,7 @@ import { layTenNguoiChoi } from '../data';
 import { layCauHoiDeChoi, nopBai, xemDapAnLuyenTap, type AuthUser, type NopBaiResponseDTO } from '../services/api';
 import { mapCauHoiToQuestion, type QuestionWithIds } from '../adapters';
 import { restoreDraft, type QuestionAnswerState } from '../quizDraft';
+import './QuizCats.css';
 
 interface Props {
   topic: Topic;
@@ -13,6 +14,17 @@ interface Props {
 }
 
 const TIMER_SECONDS = 20;
+const ENCOURAGEMENTS = ['Cố lên nhé!', 'Bạn làm được mà!', 'Mèo luôn cổ vũ bạn!', 'Bình tĩnh, từng câu một nhé!', 'Kiên trì thêm một chút nhé!', 'Chúng ta cùng cố gắng nào!'];
+
+function PawPrint({ className }: { className?: string }) {
+  return <svg className={className} viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
+    <ellipse cx="10" cy="18" rx="5" ry="7" transform="rotate(-24 10 18)" />
+    <ellipse cx="20" cy="10" rx="5" ry="7" transform="rotate(-8 20 10)" />
+    <ellipse cx="31" cy="11" rx="5" ry="7" transform="rotate(15 31 11)" />
+    <ellipse cx="40" cy="21" rx="5" ry="7" transform="rotate(27 40 21)" />
+    <path d="M12 35c0-5 4-7 7-12 3-5 8-5 11 0 3 5 7 7 7 12 0 7-7 8-12 5-6 3-13 2-13-5Z" />
+  </svg>;
+}
 
 function answerLetter(index: number) {
   let value = index;
@@ -399,7 +411,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
           <button
             type="button"
             onClick={() => setMobileNavigationOpen(true)}
-            className="md:hidden flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-950/60 border border-purple-500/30"
+            className="quiz-palette-toggle md:hidden flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-950/60 border border-purple-500/30"
           >
             <span>📋</span>
             <span>{answeredCount}/{questions.length}</span>
@@ -480,15 +492,23 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                 </div>
 
                 {question.image && <img src={question.image} alt="" className="quiz-question-image" />}
-                <h1 id="quiz-question-title">{question.text}</h1>
-
-                <p className="quiz-select-hint">
+                <div className={`quiz-question-copy${question.text.length > 180 ? ' has-long-question' : ''}`}>
+                  <div className="quiz-question-wording">
+                    <h1 id="quiz-question-title">{question.text}</h1>
+                    <p className="quiz-select-hint">
                   {question.loaiCauHoi === 'DIEN_TU'
                     ? 'Nhập câu trả lời của bạn vào ô bên dưới'
                     : question.loaiCauHoi === 'SAP_XEP'
                       ? 'Chạm vào các từ bên dưới để ghép thành câu hoàn chỉnh'
                       : question.nhieuDapAn ? 'Chọn tất cả đáp án đúng (không chọn thừa)' : 'Chọn một đáp án phù hợp nhất'}
-                </p>
+                    </p>
+                  </div>
+                  <div className="quiz-cat-sticker" aria-hidden="true">
+                    <img src="/images/cat-question-sticker.webp" alt="" width="120" height="120" />
+                    <PawPrint />
+                    <span>✧</span>
+                  </div>
+                </div>
               </section>
 
               {/* DẠNG 1: ĐIỀN TỪ (DIEN_TU) */}
@@ -634,11 +654,15 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                 <span>Câu trước</span>
               </button>
 
+              <div className="quiz-navigation-paws" aria-hidden="true">
+                <PawPrint /><PawPrint /><PawPrint />
+                <svg className="quiz-paw-trail" viewBox="0 0 180 28" fill="none"><path d="M2 23C56 32 78-4 126 10c18 5 28 13 52 8" stroke="currentColor" strokeWidth="1.5" /></svg>
+              </div>
               <button
                 type="button"
                 onClick={() => goToQuestion(current + 1)}
                 disabled={current === questions.length - 1}
-                className="quiz-nav-button quiz-nav-secondary"
+                className="quiz-nav-button quiz-nav-secondary quiz-nav-next"
               >
                 <span>Câu tiếp theo</span>
                 <span aria-hidden="true">→</span>
@@ -660,6 +684,14 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
             id="quiz-question-navigation"
             className={`quiz-sidebar${mobileNavigationOpen ? ' is-open' : ''}`}
           >
+            <div className="quiz-cheer-banner" aria-label="Lời động viên">
+              <PawPrint className="quiz-cheer-paw" />
+              <p>{ENCOURAGEMENTS[current % ENCOURAGEMENTS.length]}</p>
+              <img src="/images/cat-orange-cheer.webp" alt="" width="300" height="140" />
+              <span className="quiz-cheer-heart" aria-hidden="true">♡</span>
+              <span className="quiz-cheer-star" aria-hidden="true">✧</span>
+            </div>
+            <div className="quiz-palette-card">
             {/* Header cho Drawer trên Mobile */}
             <div className="quiz-drawer-header md:hidden">
               <div>
@@ -718,6 +750,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
             </div>
             <div className="quiz-summary"><h3>Tóm tắt bài làm</h3><p><span>Đã trả lời</span><strong>{answeredCount}</strong></p><p><span>Chưa trả lời</span><strong>{unansweredCount}</strong></p><p><span>Đã đánh dấu</span><strong>{questions.filter(q => flagged[q.backendId]).length}</strong></p><p className="quiz-summary-total"><span>Tổng số câu</span><strong>{questions.length}</strong></p></div>
             <button className="quiz-nav-button quiz-submit quiz-submit-sidebar" onClick={() => setShowConfirmSubmit(true)} disabled={isSubmitting}>↗ Nộp bài ngay</button>
+            </div>
           </aside>
         </div>
       </div>

@@ -9,6 +9,7 @@ import {
 import StudyChatWidget from "../components/StudyChatWidget";
 import AnalyticsPrivacy from "../components/AnalyticsPrivacy";
 import "./HomeScreen.css";
+import "./HomeClosing.css";
 
 interface Props {
   topics: Topic[];
@@ -26,7 +27,6 @@ interface Props {
   topicsError: string | null;
   onRetryTopics: () => void;
 }
-const github = "https://github.com/BigBoss1208/quiz_app";
 const normalize = (value: string) =>
   value
     .normalize("NFD")
@@ -57,7 +57,6 @@ export default function HomeScreen({
   const [category, setCategory] = useState("Tất cả");
   const [search, setSearch] = useState("");
   const [groups, setGroups] = useState<NhomMon[]>([]);
-  const [groupsLoaded, setGroupsLoaded] = useState(false);
   const [error, setError] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
   const searchForm = useRef<HTMLFormElement>(null);
@@ -65,13 +64,17 @@ export default function HomeScreen({
   useEffect(() => {
     let frame = 0;
     const positionChat = () => {
-      const search = searchForm.current?.getBoundingClientRect();
       const chat = chatContainer.current;
-      if (!search || !chat) return;
+      if (!chat) return;
       const launcherHeight = chat.querySelector('button')?.offsetHeight ?? 52;
       const bottom = window.innerHeight - 16;
-      const overlaps = search.top < bottom && search.bottom > bottom - launcherHeight;
-      chat.style.setProperty('--home-chat-lift', `${overlaps ? bottom - search.top + 12 : 0}px`);
+      const targets = [searchForm.current, chat.parentElement?.querySelector('.home-closing-email')];
+      const lift = targets.reduce((distance, target) => {
+        const rect = target?.getBoundingClientRect();
+        const overlaps = rect && rect.top < bottom && rect.bottom > bottom - launcherHeight;
+        return Math.max(distance, overlaps ? bottom - rect.top + 12 : 0);
+      }, 0);
+      chat.style.setProperty('--home-chat-lift', `${lift}px`);
     };
     const schedule = () => {
       cancelAnimationFrame(frame);
@@ -98,7 +101,6 @@ export default function HomeScreen({
       (data) => {
         if (!alive) return;
         setGroups(data);
-        setGroupsLoaded(true);
         setError("");
       },
       () => {
@@ -114,12 +116,6 @@ export default function HomeScreen({
       (category === "Tất cả" || t.category === category) &&
       normalize(`${t.name} ${t.category}`).includes(normalize(search)),
   );
-  const highlights = (raw || [])
-    .flatMap((t) =>
-      (t.topDiemCao || []).map((p) => ({ ...p, topic: t.tenChuDe })),
-    )
-    .sort((a, b) => b.diemSo - a.diemSo)
-    .slice(0, 5);
   const featureAction = currentUser?.vaiTro === "ADMIN" ? onAdmin : undefined;
   return (
     <div className="home-page">
@@ -459,82 +455,44 @@ export default function HomeScreen({
             ))}
           </div>
         </section>
-        <section className="home-banner">
-          <div>
-            <h2>Chia sẻ kiến thức – Lan tỏa giá trị</h2>
-            <p>Khám phá các chủ đề, luyện tập đều đặn và tiến bộ mỗi ngày.</p>
-            <a className="home-primary" href="#home-discover">
-              Bắt đầu học ngay →
-            </a>
+        <section className="home-closing-banner" aria-labelledby="home-sharing-title">
+          <div className="home-closing-banner-copy">
+            <h2 id="home-sharing-title">Chia sẻ kiến thức – Lan tỏa giá trị</h2>
+            <p>Khám phá các chủ đề, luyện tập để tiến bộ mỗi ngày!</p>
+            <a className="home-primary" href="#home-discover">Bắt đầu ngay <span aria-hidden="true">→</span></a>
           </div>
-          <div className="home-banner-art" aria-hidden="true">
-            <span>🎓</span>
-            <span>📚</span>
-            <span>🏆</span>
+          <div className="home-closing-banner-art" aria-hidden="true">
+            <span className="home-closing-heart">♡</span>
+            <span className="home-closing-spark">✦</span>
+            <img src="/images/cat-sleep-books.webp" alt="" loading="lazy" width="520" height="290" />
           </div>
         </section>
-        <section className="home-section" id="home-scores">
+        <section className="home-section home-closing-stats" aria-labelledby="home-stats-title">
           <div className="home-section-heading">
-            <h2>🏆 Điểm nổi bật theo chủ đề</h2>
-            <button onClick={onLeaderboard}>Bảng xếp hạng →</button>
+            <h2 id="home-stats-title"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="2" y="13" width="5" height="9" rx="2" /><rect x="9" y="8" width="5" height="14" rx="2" /><rect x="16" y="2" width="5" height="20" rx="2" /></svg>Thống kê nhanh</h2>
           </div>
-          <p className="home-section-note">
-            Các điểm cao được Backend trả về theo từng chủ đề.
-          </p>
-          <div className="home-score-list">
-            {highlights.map((p, i) => (
-              <div
-                className="home-score-row"
-                key={`${p.topic}-${p.tenNguoiChoi}-${i}`}
-              >
-                <b className="home-rank-number">{i + 1}</b>
-                <span className="home-score-avatar">
-                  {p.tenNguoiChoi.charAt(0).toUpperCase()}
-                </span>
-                <strong>{p.tenNguoiChoi}</strong>
-                <small>{p.topic}</small>
-                <b className="home-score-points">
-                  {p.diemSo.toLocaleString("vi-VN")} điểm
-                </b>
-              </div>
-            ))}
-            {!highlights.length && (
-              <p className="home-empty">
-                {raw
-                  ? "Chưa có kết quả để hiển thị."
-                  : "Chưa tải được dữ liệu điểm."}
-              </p>
-            )}
-          </div>
-        </section>
-        <section className="home-section">
-          <div className="home-section-heading">
-            <h2>▥ Thống kê nhanh</h2>
-          </div>
-          <div className="home-stat-grid">
+          <div className="home-closing-stat-grid">
             {[
-              { icon: "▤", label: "Chủ đề hiện có", value: loadingTopics || topicsError ? null : topics.length },
+              { label: "Đề thi đã tạo", value: null, notice: "Chưa có dữ liệu thống kê đề thi đã tạo." },
               {
-                icon: "✎",
                 label: "Câu hỏi",
                 value: loadingTopics || topicsError ? null : topics.reduce((n, t) => n + t.questions, 0),
+                notice: loadingTopics || topicsError ? "Chưa tải được dữ liệu câu hỏi." : undefined,
               },
               {
-                icon: "✓",
                 label: "Lượt làm bài",
-                value: raw ? raw.reduce((n, t) => n + t.luotChoi, 0) : null,
+                value: raw && !topicsError ? raw.reduce((n, t) => n + t.luotChoi, 0) : null,
+                notice: raw && !topicsError ? undefined : "Chưa tải được dữ liệu lượt làm bài.",
               },
-              {
-                icon: "✦",
-                label: "Nhóm môn",
-                value: groupsLoaded ? groups.length : null,
-              },
+              { label: "Nhiệm vụ hoàn thành", value: null, notice: "Hệ thống chưa có dữ liệu nhiệm vụ hoàn thành." },
             ].map((s, i) => (
-              <div className={`home-stat home-tone-${i}`} key={s.label}>
-                <i>{s.icon}</i>
+              <div className={`home-closing-stat home-closing-stat-${i}`} key={s.label} title={s.notice}>
+                <i aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                  {i === 0 ? <><rect x="7" y="3" width="18" height="26" rx="3" fill="currentColor" opacity=".18" /><path d="M12 10h8M12 16h8M12 22h6" /></> : i === 1 ? <><circle cx="16" cy="10" r="4" fill="currentColor" stroke="none" /><circle cx="6" cy="12" r="3" fill="currentColor" stroke="none" /><circle cx="26" cy="12" r="3" fill="currentColor" stroke="none" /><path d="M8 27v-3a8 8 0 0 1 16 0v3M2 26v-3a5 5 0 0 1 3-4M30 26v-3a5 5 0 0 0-3-4" /></> : i === 2 ? <path d="m6 16 7 7L27 8" /> : <path d="m16 3 4.1 8.2 9.1 1.3-6.6 6.4 1.6 9.1-8.2-4.3-8.2 4.3 1.6-9.1-6.6-6.4 9.1-1.3L16 3Z" fill="currentColor" stroke="none" />}
+                </svg></i>
                 <div>
                   <span>{s.label}</span>
-                  <strong>
+                  <strong aria-label={s.value == null ? `${s.label}: chưa có dữ liệu` : undefined}>
                     {s.value == null ? "—" : s.value.toLocaleString("vi-VN")}
                   </strong>
                 </div>
@@ -544,70 +502,21 @@ export default function HomeScreen({
         </section>
         </div>
       </main>
-      <footer className="home-footer">
-        <div className="home-container home-footer-grid">
-          <section>
-            <a className="home-brand" href="#home-top">
-              <span>🎓</span>Quiz <b>ManhNhom</b>
-            </a>
-            <p>
-              Nền tảng ôn luyện kiến thức trực tuyến, đồng hành cùng bạn trên
-              hành trình học tập và chinh phục tri thức.
-            </p>
-            <div className="home-social">
-              <button
-                disabled
-                title="Chưa có liên kết Facebook được xác minh"
-                aria-label="Facebook – chưa cập nhật"
-              >
-                f
-              </button>
-              <a
-                href={github}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="GitHub Quiz ManhNhom"
-              >
-                GH
-              </a>
-              <a
-                href="mailto:quangmanh12082005@gmail.com"
-                aria-label="Gửi email"
-              >
-                ✉
-              </a>
-            </div>
-          </section>
-          <section>
-            <h2>Thông tin liên hệ</h2>
-            <a href="tel:0962022716">☏ 0962022716</a>
-            <a href="mailto:quangmanh12082005@gmail.com">
-              ✉ quangmanh12082005@gmail.com
-            </a>
-            <p>♧ Thái Nguyên, Việt Nam</p>
-          </section>
-          <section>
-            <h2>Người phát triển</h2>
-            <strong>Ngô Quang Mạnh</strong>
-            <p>
-              Sinh viên CNTT – ICTU
-              <br />
-              Phát triển và xây dựng Quiz ManhNhom.
-            </p>
-            <div className="home-social">
-              <button disabled title="Chưa có liên kết Facebook được xác minh">
-                Facebook
-              </button>
-              <a href={github} target="_blank" rel="noopener noreferrer">
-                GitHub
-              </a>
-              <a href="mailto:quangmanh12082005@gmail.com">Liên hệ</a>
-            </div>
-          </section>
+      <footer className="home-closing-footer">
+        <div className="home-container home-closing-footer-inner">
+          <div className="home-closing-footer-cat" aria-hidden="true">
+            <img src="/images/cat-graduate.webp" alt="" loading="lazy" width="280" height="210" />
+          </div>
+          <svg className="home-closing-paw home-closing-paw-left" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true"><ellipse cx="20" cy="27" rx="10" ry="8" /><ellipse cx="7" cy="17" rx="4" ry="6" transform="rotate(-25 7 17)" /><ellipse cx="15" cy="9" rx="4" ry="6" /><ellipse cx="26" cy="9" rx="4" ry="6" /><ellipse cx="34" cy="18" rx="4" ry="6" transform="rotate(25 34 18)" /></svg>
+          <a className="home-closing-email" href="mailto:quangmanh12082005@gmail.com">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="6" width="26" height="20" rx="3" /><path d="m4 8 12 10L28 8" /></svg>
+            <span>quangmanh12082005@gmail.com</span>
+          </a>
+          <svg className="home-closing-paw home-closing-paw-right" viewBox="0 0 40 40" fill="currentColor" aria-hidden="true"><ellipse cx="20" cy="27" rx="10" ry="8" /><ellipse cx="7" cy="17" rx="4" ry="6" transform="rotate(-25 7 17)" /><ellipse cx="15" cy="9" rx="4" ry="6" /><ellipse cx="26" cy="9" rx="4" ry="6" /><ellipse cx="34" cy="18" rx="4" ry="6" transform="rotate(25 34 18)" /></svg>
+          <svg className="home-closing-footer-wave" viewBox="0 0 1400 120" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M0 100C180 55 230 45 380 62M1120 60c130-80 170 90 280 4" stroke="currentColor" strokeWidth="2.5" /></svg>
         </div>
-        <div className="home-footer-bottom home-container">
-          © {new Date().getFullYear()} Quiz ManhNhom. Học mà chơi, chơi mà học.
-          <AnalyticsPrivacy />
+        <div className="home-container home-closing-privacy">
+          <details><summary>Tùy chọn thống kê truy cập</summary><AnalyticsPrivacy /></details>
         </div>
       </footer>
       <div className="home-chat" ref={chatContainer}><StudyChatWidget /></div>

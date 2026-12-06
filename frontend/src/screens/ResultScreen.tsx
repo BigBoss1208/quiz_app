@@ -7,6 +7,7 @@ import { layDanhSachChuDeThongKe, type ChatQuestionContext, type NopBaiResponseD
 import { mapTopDiemToPlayers } from '../adapters';
 
 import StudyChatWidget from '../components/StudyChatWidget';
+import './ResultScreen.css';
 
 interface Props {
 
@@ -35,8 +36,8 @@ function Confetti() {
     id: i,
     color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
     left: `${Math.random() * 100}%`,
-    delay: `${Math.random() * 0.8}s`,
-    duration: `${3 + Math.random() * 1.1}s`,
+    delay: `${Math.random() * 0.3}s`,
+    duration: `${1.8 + Math.random() * 0.6}s`,
     width: `${5 + Math.random() * 7}px`,
     height: `${7 + Math.random() * 9}px`,
   })), []);
@@ -45,7 +46,7 @@ function Confetti() {
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => setReduceMotion(media.matches);
     media.addEventListener('change', update);
-    const timer = window.setTimeout(() => setVisible(false), 4800);
+    const timer = window.setTimeout(() => setVisible(false), 2800);
     return () => {
       window.clearTimeout(timer);
       media.removeEventListener('change', update);
@@ -55,7 +56,7 @@ function Confetti() {
   if (!visible || reduceMotion) return null;
 
   return (
-    <div className="fixed inset-0 pointer-events-none overflow-hidden z-20" aria-hidden="true">
+    <div className="result-confetti fixed inset-0 pointer-events-none overflow-hidden z-20" aria-hidden="true">
       {pieces.map((piece) => (
         <div
           key={piece.id}
@@ -149,58 +150,38 @@ export default function ResultScreen({ topicId, result, onReplay, onHome, onLead
 
   return (
 
-    <div className="min-h-screen relative overflow-hidden"
-
-      style={{ background: 'linear-gradient(160deg, #0f0c29 0%, #1a1048 50%, #24243e 100%)' }}>
+    <div className="result-page">
 
       {celebrate && <Confetti />}
 
-      <div className="fixed top-1/2 left-1/2 w-[600px] h-[600px] rounded-full opacity-10 pointer-events-none"
-
-        style={{ background: 'radial-gradient(circle, #6C5CE7, transparent)', filter: 'blur(80px)', transform: 'translate(-50%, -50%)' }} />
-
-      <main className="relative z-10 max-w-4xl mx-auto px-4 py-8">
-
-        <header className="text-center mb-7">
-          {celebrate && (
-            <div className="mb-5 animate-slide-up">
-              <div className="text-6xl mb-2" aria-hidden="true">🏆</div>
-              <h2 className="text-white text-2xl sm:text-3xl font-black">
-                🎉 Chúc mừng bạn đã hoàn thành bài Quiz!
-              </h2>
-              <p className="text-purple-200 mt-2 font-semibold">
-                Bạn đã hoàn thành thử thách. Cùng xem kết quả nhé!
-              </p>
-            </div>
-          )}
-
-          <p className="text-white/65 font-bold text-sm mb-2 uppercase tracking-widest">Bài làm đã được chấm</p>
-
-          <h1 className="text-white font-black leading-none mb-3"
-
-            style={{ fontSize: 'clamp(56px, 12vw, 88px)', fontFamily: 'Baloo 2', textShadow: '0 0 40px rgba(108,92,231,0.55)' }}>
-
-            <AnimatedNumber target={result.diemSo} />
-
-          </h1>
-
-          <p className="text-white/75 font-extrabold text-lg">Điểm số</p>
-
+      <main className="result-container">
+        <header className="result-heading">
+          <h1>🎉 Tuyệt vời! Bạn đã chinh phục bài <span>Quiz!</span> ✨</h1>
+          <p>Mệt thì nghỉ một chút, rồi chúng ta lại cùng nhau <span>cố gắng nhé!</span></p>
         </header>
+        <section className="result-hero" aria-label="Điểm số bài làm">
+          <div className="result-cat-scene" aria-hidden="true">
+            <span className="result-cat-heart">♡</span>
+            <span className="result-cat-spark">✧</span>
+            <img className="result-cheer-cat" src="/images/cat-result-cheer.webp" alt="" />
+          </div>
+          <div className="result-score-card">
+            <span className="result-score-crown" aria-hidden="true">👑</span>
+            <p>Điểm số của bạn</p>
+            <output className="result-score-value" aria-label="Điểm số của bạn">
+              <AnimatedNumber target={result.diemSo} />
+            </output>
+          </div>
+        </section>
 
-        <section aria-label="Tổng kết bài làm" className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+        <section aria-label="Tổng kết bài làm" className="result-stat-grid">
 
           {statCards.map((stat) => (
 
-            <div key={stat.label} className="rounded-2xl p-4 text-center"
-
-              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
-
-              <div className="text-2xl mb-1" aria-hidden="true">{stat.icon}</div>
-
-              <div className="font-extrabold text-2xl" style={{ color: stat.color, fontFamily: 'Baloo 2' }}>{stat.value}</div>
-
-              <div className="text-white/60 text-xs font-semibold mt-1">{stat.label}</div>
+            <div key={stat.label} className="result-stat-card">
+              <span className="result-stat-icon" aria-hidden="true">{stat.icon}</span>
+              <strong style={{ color: stat.color }}>{stat.value}</strong>
+              <span>{stat.label}</span>
 
             </div>
 
@@ -208,36 +189,23 @@ export default function ResultScreen({ topicId, result, onReplay, onHome, onLead
 
         </section>
 
-        <section className="grid grid-cols-2 gap-3 mb-8">
-
-          <div className="rounded-2xl p-4 text-center"
-
-            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
-
-            <div className="text-purple-300 font-extrabold text-2xl">{accuracy}%</div>
-
-            <div className="text-white/60 text-xs font-semibold">Tỷ lệ chính xác</div>
-
+        <section className="result-secondary-stats" aria-label="Độ chính xác và thời gian">
+          <div className="result-stat-card">
+            <strong className="result-accuracy"><span aria-hidden="true">🎯</span> {accuracy}%</strong>
+            <span>Tỷ lệ chính xác</span>
           </div>
-
-          <div className="rounded-2xl p-4 text-center"
-
-            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)' }}>
-
-            <div className="text-yellow-300 font-extrabold text-2xl">{result.thoiGianLam}s</div>
-
-            <div className="text-white/60 text-xs font-semibold">Thời gian hoàn thành</div>
-
+          <div className="result-stat-card">
+            <strong className="result-time"><span aria-hidden="true">⚡</span> {result.thoiGianLam}s</strong>
+            <span>Thời gian hoàn thành</span>
           </div>
-
         </section>
 
         {result.danhSachCauHoi.length === 0 && <p className="text-white/60 mb-8">Đề thi chỉ cho xem điểm; đáp án và giải thích được ẩn theo cấu hình.</p>}
-        <section className="mb-8" aria-labelledby="review-title" hidden={result.danhSachCauHoi.length === 0}>
+        <section className="result-review mb-8" aria-labelledby="review-title" hidden={result.danhSachCauHoi.length === 0}>
 
           <div className="flex items-center justify-between gap-3 mb-4">
 
-            <h2 id="review-title" className="text-white font-extrabold text-xl" style={{ fontFamily: 'Baloo 2' }}>
+            <h2 id="review-title" className="text-white font-extrabold text-xl">
 
               Xem lại bài làm
 
@@ -291,9 +259,8 @@ export default function ResultScreen({ topicId, result, onReplay, onHome, onLead
               };
 
               return (
-                <article key={question.cauHoiId} className="rounded-2xl p-4 sm:p-5"
-                  style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}>
-                  <div className="flex items-start justify-between gap-3 mb-3">
+                <article key={question.cauHoiId} className="result-review-card rounded-2xl p-4 sm:p-5">
+                  <div className="result-review-heading flex items-start justify-between gap-3 mb-3">
                     <div>
                       <div className="flex items-center gap-2 mb-1">
                         <span className="text-white/60 text-xs font-bold uppercase">Câu {index + 1}</span>
@@ -387,7 +354,7 @@ export default function ResultScreen({ topicId, result, onReplay, onHome, onLead
                             <span className="text-white/60 font-extrabold">{String.fromCharCode(65 + answerIndex)}.</span>
                             <span className="text-white/90">{answer.noiDung}</span>
                             {isCorrect && <span className="text-emerald-200 font-extrabold">✓ Đáp án đúng</span>}
-                            {isSelected && <span className="text-rose-200 font-extrabold">← Bạn đã chọn</span>}
+                            {isSelected && <span className={`${isCorrect ? 'text-emerald-200' : 'text-rose-200'} font-extrabold`}>← Bạn đã chọn</span>}
                           </li>
                         );
                       })}
@@ -453,7 +420,7 @@ export default function ResultScreen({ topicId, result, onReplay, onHome, onLead
 
         {leaderboardError && <p role="status" className="text-white/50 text-sm mb-4">{leaderboardError}</p>}
 
-        <div className="w-full flex flex-col sm:flex-row gap-3">
+        <div className="result-actions w-full flex flex-col sm:flex-row gap-3">
 
           <button onClick={onReplay} className="btn-bounce flex-1 py-4 rounded-2xl font-extrabold text-white text-lg"
 
@@ -467,7 +434,7 @@ export default function ResultScreen({ topicId, result, onReplay, onHome, onLead
 
             style={{ background: 'linear-gradient(90deg, #6C5CE7, #4834D4)', boxShadow: '0 8px 25px rgba(108,92,231,0.4)' }}>
 
-            🎮 Chủ đề khác
+            🏠 Quay về trang chủ
 
           </button>
 

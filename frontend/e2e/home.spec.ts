@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("homepage uses real topics, search and groups; honest future features and contact footer", async ({
+test("homepage uses real topics, search and groups; honest statistics and contact footer", async ({
   page,
   request,
 }) => {
@@ -9,17 +9,17 @@ test("homepage uses real topics, search and groups; honest future features and c
   ).json();
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(
-    "Học thông minh",
+    "Hãy nói cho tôi nghe",
   );
   await expect(page.getByRole("heading", { level: 1 })).not.toContainText(
     "Ngô Quang Mạnh",
   );
   await expect(page.locator(".home-topic-card")).toHaveCount(topics.length);
-  await expect(page.locator(".home-hero-art img")).toBeVisible();
+  await expect(page.locator(".home-hero-cats img")).toHaveCount(2);
   await expect
     .poll(() =>
       page
-        .locator(".home-hero-art img")
+        .locator(".home-hero-cats img").first()
         .evaluate(
           (img: HTMLImageElement) => img.complete && img.naturalWidth > 0,
         ),
@@ -45,17 +45,22 @@ test("homepage uses real topics, search and groups; honest future features and c
   await page.getByRole("button", { name: "Xem tất cả →", exact: true }).click();
   await expect(page.locator(".home-topic-card")).toHaveCount(topics.length);
   await expect(
-    page.locator(".home-footer").getByText("Ngô Quang Mạnh", { exact: true }),
-  ).toBeVisible();
+    page.locator(".home-closing-footer").getByText("Ngô Quang Mạnh", { exact: true }),
+  ).toHaveCount(0);
   await expect(
-    page.locator('.home-footer a[href="tel:0962022716"]'),
-  ).toBeVisible();
+    page.locator('.home-closing-footer a[href="tel:0962022716"]'),
+  ).toHaveCount(0);
   await expect(
     page
-      .locator('.home-footer a[href="mailto:quangmanh12082005@gmail.com"]')
+      .locator('.home-closing-footer a[href="mailto:quangmanh12082005@gmail.com"]')
       .first(),
   ).toBeVisible();
-  await expect(page.locator('.home-footer a[href*="facebook"]')).toHaveCount(0);
+  await expect(page.locator('.home-closing-footer a[href*="facebook"]')).toHaveCount(0);
+  await expect(page.locator('.home-closing-stat').nth(0).locator('strong')).toHaveText('—');
+  await expect(page.locator('.home-closing-stat').nth(3).locator('strong')).toHaveText('—');
+  await expect(page.locator('.home-closing-stat').nth(1).locator('strong')).toHaveText(topics.reduce((sum:number,t:any)=>sum+t.soCauHoi,0).toLocaleString('vi-VN'));
+  await page.getByRole('link',{name:'Bắt đầu ngay',exact:false}).click();
+  await expect(page.locator('#home-discover')).toBeInViewport();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
