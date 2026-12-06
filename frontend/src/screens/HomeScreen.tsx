@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Topic } from "../data";
 import {
   layNhomMon,
-  layDanhSachChuDeThongKe,
   type NhomMon,
   type AuthUser,
   type ChuDeThongKeDTO,
@@ -13,6 +12,7 @@ import "./HomeScreen.css";
 
 interface Props {
   topics: Topic[];
+  statistics: ChuDeThongKeDTO[] | null;
   currentUser: AuthUser | null;
   onStart: (topic: Topic) => void;
   onLeaderboard: () => void;
@@ -22,6 +22,9 @@ interface Props {
   xp: number;
   streak: number;
   onResults?: () => void;
+  loadingTopics: boolean;
+  topicsError: string | null;
+  onRetryTopics: () => void;
 }
 const github = "https://github.com/BigBoss1208/quiz_app";
 const normalize = (value: string) =>
@@ -37,6 +40,7 @@ const scrollTo = (id: string) =>
 
 export default function HomeScreen({
   topics,
+  statistics: raw,
   currentUser,
   onStart,
   onLeaderboard,
@@ -46,33 +50,65 @@ export default function HomeScreen({
   xp,
   streak,
   onResults,
+  loadingTopics,
+  topicsError,
+  onRetryTopics,
 }: Props) {
   const [category, setCategory] = useState("Tất cả");
   const [search, setSearch] = useState("");
   const [groups, setGroups] = useState<NhomMon[]>([]);
   const [groupsLoaded, setGroupsLoaded] = useState(false);
-  const [raw, setRaw] = useState<ChuDeThongKeDTO[] | null>(null);
   const [error, setError] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
+  const searchForm = useRef<HTMLFormElement>(null);
+  const chatContainer = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    let frame = 0;
+    const positionChat = () => {
+      const search = searchForm.current?.getBoundingClientRect();
+      const chat = chatContainer.current;
+      if (!search || !chat) return;
+      const launcherHeight = chat.querySelector('button')?.offsetHeight ?? 52;
+      const bottom = window.innerHeight - 16;
+      const overlaps = search.top < bottom && search.bottom > bottom - launcherHeight;
+      chat.style.setProperty('--home-chat-lift', `${overlaps ? bottom - search.top + 12 : 0}px`);
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(positionChat);
+    };
+    const observer = new ResizeObserver(schedule);
+    if (searchForm.current) observer.observe(searchForm.current);
+    const hero = searchForm.current?.closest('main')?.querySelector('.home-hero');
+    if (hero) observer.observe(hero);
+    schedule();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, []);
+  useEffect(() => {
+    if (loadingTopics) return;
     let alive = true;
-    Promise.allSettled([layNhomMon(), layDanhSachChuDeThongKe()]).then(
-      ([g, s]) => {
+    layNhomMon().then(
+      (data) => {
         if (!alive) return;
-        if (g.status === "fulfilled") {
-          setGroups(g.value);
-          setGroupsLoaded(true);
-        } else
-          setError(
-            "Chưa tải được nhóm môn. Bạn vẫn có thể tìm theo tên chủ đề.",
-          );
-        if (s.status === "fulfilled") setRaw(s.value);
+        setGroups(data);
+        setGroupsLoaded(true);
+        setError("");
+      },
+      () => {
+        if (alive) setError("Chưa tải được nhóm môn. Bạn vẫn có thể tìm theo tên chủ đề.");
       },
     );
     return () => {
       alive = false;
     };
-  }, [topics]);
+  }, [loadingTopics]);
   const filtered = topics.filter(
     (t) =>
       (category === "Tất cả" || t.category === category) &&
@@ -94,7 +130,8 @@ export default function HomeScreen({
             href="#home-top"
             aria-label="Quiz ManhNhom – Trang chủ"
           >
-            <span aria-hidden="true">🎓</span>Quiz <b>ManhNhom</b>
+            <img className="home-brand-cat" src="/images/cat-logo.png" alt="" width="48" height="48" />
+            Quiz <b>ManhNhom</b>
           </a>
           <nav className="home-nav" aria-label="Menu chính">
             <a className="active" href="#home-top">
@@ -174,22 +211,27 @@ export default function HomeScreen({
           </div>
         </div>
       </header>
-      <main className="home-container" id="home-top">
+      <main id="home-top">
         <section className="home-hero" aria-labelledby="home-heading">
+          <div className="home-hero-cats" aria-hidden="true">
+            <img className="home-cat home-cat-blue" src="/images/cat-blue-eyes.jpg" alt="" fetchPriority="high" />
+            <img className="home-cat home-cat-duo" src="/images/cat-duo.jpg" alt="" fetchPriority="high" />
+          </div>
+          <div className="home-container home-hero-inner">
           <div className="home-hero-copy">
             <span className="home-eyebrow">HỌC MÀ CHƠI · CHƠI MÀ HỌC</span>
             <h1 id="home-heading">
-              Học thông minh
-              <br />
-              cùng <span>Quiz ManhNhom</span>
+              <span className="home-heading-line">Hãy nói cho tôi nghe, tôi sẽ quên.</span>
+              <span className="home-heading-line">Hãy dạy cho tôi, tôi có thể nhớ.</span>
+              <span className="home-heading-line home-heading-accent">Hãy cho tôi tham gia, tôi sẽ học được.</span>
             </h1>
-            <p>
-              Ôn tập kiến thức, thử sức với các câu hỏi và chinh phục những thử
-              thách mới mỗi ngày.
-            </p>
+            <blockquote className="home-hero-quote">
+              <p>Thiên tài chỉ có <strong>1%</strong> là cảm hứng<br />và <strong>99%</strong> là mồ hôi công sức.</p>
+            </blockquote>
             <div className="home-hero-actions">
               <a className="home-primary" href="#home-discover">
-                Khám phá đề thi <span>→</span>
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-2.2 5.7a.7.7 0 0 0-1.1.6v7.4a.7.7 0 0 0 1.1.6l6-3.7a.7.7 0 0 0 0-1.2l-6-3.7Z" clipRule="evenodd" /></svg>
+                Khám phá đề thi
               </a>
               {featureAction ? (
                 <button className="home-outline" onClick={onAdmin}>
@@ -197,6 +239,7 @@ export default function HomeScreen({
                 </button>
               ) : (
                 <a className="home-outline" href="#home-features">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20V8" /></svg>
                   Tìm hiểu tính năng
                 </a>
               )}
@@ -219,7 +262,7 @@ export default function HomeScreen({
                 </span>
               </div>
               <div>
-                <i>⚗</i>
+                <i>♧</i>
                 <span>
                   Học mọi lúc
                   <br />
@@ -228,18 +271,12 @@ export default function HomeScreen({
               </div>
             </div>
           </div>
-          <div className="home-hero-art">
-            <img
-              src="/images/study-hero.webp"
-              width="1536"
-              height="1024"
-              alt="Bạn trẻ học bài với máy tính, sách và bảng kiểm kiến thức"
-              fetchPriority="high"
-            />
           </div>
         </section>
+        <div className="home-container">
         <section className="home-search-section" aria-label="Công cụ tìm kiếm">
           <form
+            ref={searchForm}
             className="home-search"
             onSubmit={(e) => {
               e.preventDefault();
@@ -249,7 +286,7 @@ export default function HomeScreen({
             <span aria-hidden="true">⌕</span>
             <input
               aria-label="Tìm kiếm đề thi"
-              placeholder="Tìm kiếm theo tên, môn học, chủ đề…"
+              placeholder="Tìm kiếm theo tên, môn học, chủ đề..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -283,6 +320,12 @@ export default function HomeScreen({
               Xem tất cả →
             </button>
           </div>
+          {(loadingTopics || topicsError) && (
+            <div className="home-data-status" role={topicsError ? "alert" : "status"}>
+              <p>{loadingTopics ? "Đang tải chủ đề. Máy chủ có thể cần thêm thời gian để khởi động trong lần truy cập đầu." : topicsError}</p>
+              {!loadingTopics && <button type="button" onClick={onRetryTopics}>Thử lại</button>}
+            </div>
+          )}
           {error && (
             <p role="alert" className="home-notice">
               {error}
@@ -326,7 +369,7 @@ export default function HomeScreen({
               </div>
             ))}
           </div>
-          {!filtered.length && (
+          {!filtered.length && !loadingTopics && !topicsError && (
             <p className="home-empty" role="status">
               Không có chủ đề phù hợp. Hãy thử từ khóa hoặc nhóm môn khác.
             </p>
@@ -470,11 +513,11 @@ export default function HomeScreen({
           </div>
           <div className="home-stat-grid">
             {[
-              { icon: "▤", label: "Chủ đề hiện có", value: topics.length },
+              { icon: "▤", label: "Chủ đề hiện có", value: loadingTopics || topicsError ? null : topics.length },
               {
                 icon: "✎",
                 label: "Câu hỏi",
-                value: topics.reduce((n, t) => n + t.questions, 0),
+                value: loadingTopics || topicsError ? null : topics.reduce((n, t) => n + t.questions, 0),
               },
               {
                 icon: "✓",
@@ -499,6 +542,7 @@ export default function HomeScreen({
             ))}
           </div>
         </section>
+        </div>
       </main>
       <footer className="home-footer">
         <div className="home-container home-footer-grid">
@@ -566,7 +610,7 @@ export default function HomeScreen({
           <AnalyticsPrivacy />
         </div>
       </footer>
-      <StudyChatWidget />
+      <div className="home-chat" ref={chatContainer}><StudyChatWidget /></div>
     </div>
   );
 }

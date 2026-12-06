@@ -1,6 +1,7 @@
 // Lớp gọi API backend Spring Boot
 // Local: mặc định http://localhost:8080/api
 // Production: lấy từ biến môi trường VITE_API_URL
+import { fetchStartupResource } from './startupFetch';
 
 const BASE_URL =
   import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://quiz-manhnhom-api.onrender.com/api' : 'http://localhost:8080/api');
@@ -69,8 +70,11 @@ async function apiFetch(url: string, options?: RequestInit): Promise<Response> {
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const auth = layAuth();
-
-  const res = await apiFetch(`${BASE_URL}${path}`, {
+  const publicDiscovery = (options?.method ?? 'GET').toUpperCase() === 'GET'
+    && (path === '/nhom-mon' || path === '/chude/thongke');
+  const res = publicDiscovery
+    ? await fetchStartupResource(`${BASE_URL}${path}`, { headers: { Accept: 'application/json' }, signal: options?.signal })
+    : await apiFetch(`${BASE_URL}${path}`, {
     headers: {
       'Content-Type': 'application/json',
       ...(auth ? { Authorization: `Bearer ${auth.token}` } : {}),
@@ -252,10 +256,7 @@ export interface ImportExcelResultDTO {
 
 // ===== Chủ đề =====
 
-export const layDanhSachChuDeThongKe = () =>
-  request<ChuDeThongKeDTO[]>('/chude/thongke', {
-    signal: AbortSignal.timeout(20_000),
-  });
+export const layDanhSachChuDeThongKe = (signal?: AbortSignal) => request<ChuDeThongKeDTO[]>('/chude/thongke', { signal });
 
 export const layChuDe = (id: number | string) =>
   request<ChuDeDTO>(`/chude/${id}`);

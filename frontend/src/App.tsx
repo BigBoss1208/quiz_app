@@ -1,11 +1,12 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { Topic } from './data';
 import {
   layDanhSachChuDeThongKe,
   layAuth,
   xoaAuth,
   type AuthUser,
+  type ChuDeThongKeDTO,
   type NopBaiResponseDTO,
 } from './services/api';
 import { mapChuDeToTopic } from './adapters';
@@ -34,8 +35,10 @@ export default function App() {
 
   // Danh sách chủ đề
   const [topics, setTopics] = useState<Topic[]>([]);
+  const [topicStatistics, setTopicStatistics] = useState<ChuDeThongKeDTO[] | null>(null);
   const [loadingTopics, setLoadingTopics] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const topicsRequest = useRef<AbortController | null>(null);
 
   // Người dùng hiện tại
   const [currentUser, setCurrentUser] =
@@ -54,19 +57,27 @@ export default function App() {
   // Điểm kinh nghiệm và chuỗi hoàn thành
   const [xp, setXp] = useState(0);
   const [streak, setStreak] = useState(0);
+  const currentNavigation = useRef({ screen, selectedTopic, userId: currentUser?.id });
+  currentNavigation.current = { screen, selectedTopic, userId: currentUser?.id };
 
   // Tải danh sách chủ đề từ Backend
   const activeTopicKey = `quiz_active_topic_${currentUser?.id ?? 'guest'}`;
   const loadTopics = () => {
+    topicsRequest.current?.abort();
+    const controller = new AbortController();
+    topicsRequest.current = controller;
     // Keep the active Admin editor mounted during background refresh.
     if (topics.length === 0) setLoadingTopics(true);
     setLoadError(null);
 
-    layDanhSachChuDeThongKe()
+    layDanhSachChuDeThongKe(controller.signal)
       .then((data) => {
+        if (controller.signal.aborted) return;
         const loaded = data.map(mapChuDeToTopic);
         setTopics(loaded);
-        if (!selectedTopic && screen === 'home') {
+        setTopicStatistics(data);
+        const navigation = currentNavigation.current;
+        if (!navigation.selectedTopic && navigation.screen === 'home' && navigation.userId === currentUser?.id) {
           try {
             const id = sessionStorage.getItem(activeTopicKey);
             const active = loaded.find(t => t.id === id);
@@ -75,17 +86,19 @@ export default function App() {
         }
       })
       .catch(() => {
+        if (controller.signal.aborted) return;
         setLoadError(
           'Máy chủ đang khởi động hoặc chưa phản hồi. Vui lòng thử lại sau ít giây.'
         );
       })
       .finally(() => {
-        setLoadingTopics(false);
+        if (!controller.signal.aborted) setLoadingTopics(false);
       });
   };
 
   useEffect(() => {
     loadTopics();
+    return () => topicsRequest.current?.abort();
   }, []);
 
   useEffect(() => {
@@ -169,50 +182,16 @@ export default function App() {
     setScreen('home');
   };
 
-  // Đang tải dữ liệu
-  if (loadingTopics) {
-    return (
-      <div
-        className="min-h-screen flex items-center justify-center"
-        style={{ background: '#0f0c29' }}
-      >
-        <p role="status" className="text-white/60 font-bold text-center px-6">
-          Đang tải dữ liệu...
-          <span className="block mt-2 text-sm font-normal">Lần truy cập đầu, máy chủ có thể cần thêm thời gian để khởi động.</span>
-        </p>
-      </div>
-    );
-  }
-
-  // Lỗi tải dữ liệu
-  if (loadError) {
-    return (
-      <div
-        className="min-h-screen flex flex-col items-center justify-center gap-4"
-        style={{ background: '#0f0c29' }}
-      >
-        <p className="text-white/70 font-bold text-center px-6">
-          {loadError}
-        </p>
-
-        <button
-          type="button"
-          onClick={loadTopics}
-          className="px-4 py-2 rounded-xl font-bold text-white"
-          style={{ background: '#6C5CE7' }}
-        >
-          Thử lại
-        </button>
-      </div>
-    );
-  }
-
   return (
     <>
       {/* TRANG CHỦ */}
       {screen === 'home' && (
         <HomeScreen
           topics={topics}
+          statistics={topicStatistics}
+          loadingTopics={loadingTopics}
+          topicsError={loadError}
+          onRetryTopics={loadTopics}
           currentUser={currentUser}
           onStart={handleStartTopic}
           onLeaderboard={() => setScreen('leaderboard')}
