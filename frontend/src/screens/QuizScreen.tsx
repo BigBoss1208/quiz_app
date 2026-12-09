@@ -50,7 +50,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
   const [flagged, setFlagged] = useState<Record<number, boolean>>({});
 
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [practice, setPractice] = useState<Record<number, { dung: boolean; dapAnDungText: string; giaiThich: string | null }>>({});
+  const [practice, setPractice] = useState<Record<number, Awaited<ReturnType<typeof xemDapAnLuyenTap>>>>({});
   const [practiceBusy, setPracticeBusy] = useState(false);
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
@@ -59,14 +59,16 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
   const [attemptId, setAttemptId] = useState<string>(() => crypto.randomUUID());
   const [pendingSubmission, setPendingSubmission] = useState<QuizSubmissionPayload | null>(null);
   const pendingRequest = useRef<QuizSubmissionPayload | null>(null);
-  const answersLocked = isSubmitting || pendingSubmission !== null;
+  const review = topic.choPhepXemDapAn ? practice[questions[current]?.backendId] : undefined;
+  const answersLocked = isSubmitting || pendingSubmission !== null || practiceBusy || Boolean(review);
   const submitting = useRef(false);
   const paletteToggle = useRef<HTMLButtonElement>(null);
   const palettePanel = useRef<HTMLDivElement>(null);
   const submitDialog = useRef<HTMLDivElement>(null);
   const exitDialog = useRef<HTMLDivElement>(null);
   const mainContent = useRef<HTMLElement>(null);
-  const practiceRevision = useRef(0);
+  const checkingPractice = useRef(false);
+  const advanceFrom = useRef<number | null>(null);
 
   useEffect(() => {
     const main = mainContent.current;
@@ -162,22 +164,43 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
   }, [mobileNavigationOpen, showConfirmSubmit, showExitConfirm]);
 
   const goToQuestion = (nextIndex: number) => {
-    if (nextIndex < 0 || nextIndex >= questions.length || nextIndex === current) return;
+    if (checkingPractice.current || nextIndex < 0 || nextIndex >= questions.length || nextIndex === current) return;
     setTransitionDirection(nextIndex > current ? 'next' : 'previous');
     setCurrent(nextIndex);
     setMobileNavigationOpen(false);
   };
 
-  const clearPracticeReview = () => {
-    if (!question) return;
-    practiceRevision.current += 1;
-    setPractice(prev => { const next = { ...prev }; delete next[question.backendId]; return next; });
+  useEffect(() => {
+    if (!review || advanceFrom.current !== current || current >= questions.length - 1) return;
+    advanceFrom.current = null;
+    const timer = window.setTimeout(() => setCurrent(index => index === current ? index + 1 : index), 2000);
+    return () => window.clearTimeout(timer);
+  }, [review, current, questions.length]);
+
+  const gradePractice = async (answer: QuestionAnswerState) => {
+    if (!question || answersLocked || checkingPractice.current) return;
+    checkingPractice.current = true;
+    setPracticeBusy(true);
+    setError(null);
+    try {
+      const id = question.backendId;
+      const result = await xemDapAnLuyenTap(id, {
+        cauHoiId: id, dapAnId: answer.dapAnId, dapAnIds: answer.dapAnIds,
+        cauTraLoiText: answer.textAnswer, thuTuTokenIds: answer.tokenIds, thoiGianTraLoi: 0,
+      });
+      advanceFrom.current = current;
+      setPractice(previous => ({ ...previous, [id]: result }));
+    } catch {
+      setError('Chưa chấm được câu này. Hãy thử lại.');
+    } finally {
+      checkingPractice.current = false;
+      setPracticeBusy(false);
+    }
   };
 
   // Câu cũ chọn một đáp án; câu nhiều đáp án bật/tắt từng lựa chọn.
   const selectChoiceAnswer = (answerId: number) => {
     if (!question || answersLocked) return;
-    clearPracticeReview();
     setAnswers((prev) => ({
       ...prev,
       [question.backendId]: {
@@ -190,13 +213,13 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
         } : { dapAnId: answerId }),
       },
     }));
-    setError(null);
+    if (topic.choPhepXemDapAn && !question.nhieuDapAn) void gradePractice({ dapAnId: answerId });
+    else setError(null);
   };
 
   // Điền từ: nhập nội dung câu trả lời
   const handleTextAnswerChange = (val: string) => {
     if (!question || answersLocked) return;
-    clearPracticeReview();
     setAnswers((prev) => ({
       ...prev,
       [question.backendId]: {
@@ -212,7 +235,6 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
     if (!question || answersLocked) return;
     const currentTokens = answers[question.backendId]?.tokenIds || [];
     if (currentTokens.includes(tokenId)) return;
-    clearPracticeReview();
     const updated = [...currentTokens, tokenId];
     setAnswers((prev) => ({
       ...prev,
@@ -227,7 +249,6 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
   // Sắp xếp: gỡ token khỏi chuỗi
   const handleRemoveToken = (tokenId: number) => {
     if (!question || answersLocked) return;
-    clearPracticeReview();
     const currentTokens = answers[question.backendId]?.tokenIds || [];
     const updated = currentTokens.filter((id) => id !== tokenId);
     setAnswers((prev) => ({
@@ -243,7 +264,6 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
   // Sắp xếp: xóa làm lại
   const handleResetTokens = () => {
     if (!question || answersLocked) return;
-    clearPracticeReview();
     setAnswers((prev) => ({
       ...prev,
       [question.backendId]: {
@@ -258,7 +278,6 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
     if (!question || answersLocked) return;
     const currentTokens = answers[question.backendId]?.tokenIds || [];
     if (currentTokens.length === 0) return;
-    clearPracticeReview();
     const updated = currentTokens.slice(0, -1);
     setAnswers((prev) => ({
       ...prev,
@@ -579,6 +598,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                 <section className={`quiz-answers${question.answers.some(answer => answer.length > 90 || answer.includes("\n")) ? " has-long-answers" : ""}`} aria-label="Các phương án trả lời">
                   {question.answers.map((answer, index) => {
                     const answerId = question.answerIds[index];
+                    const correct = review?.dapAnDungIds?.includes(answerId);
                     const isSelected = (currentAnswer?.dapAnIds ?? (currentAnswer?.dapAnId != null ? [currentAnswer.dapAnId] : [])).includes(answerId);
                     return (
                       <button
@@ -587,12 +607,12 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                         onClick={() => selectChoiceAnswer(answerId)}
                         disabled={answersLocked}
                         aria-pressed={isSelected}
-                        className={`quiz-answer${isSelected ? ' is-selected' : ''}`}
+                        className={`quiz-answer${isSelected ? ' is-selected' : ''}${correct ? ' practice-correct' : review && isSelected ? ' practice-wrong' : ''}`}
                       >
                         <span className="quiz-answer-letter">{answerLetter(index)}</span>
                         <span className="quiz-answer-text">{answer}</span>
                         <span className="quiz-answer-radio" style={question.nhieuDapAn ? { borderRadius: 6 } : undefined} aria-hidden="true">
-                          {isSelected ? '✓' : ''}
+                          {correct ? '✓' : review && isSelected ? '✕' : isSelected ? '✓' : ''}
                         </span>
                       </button>
                     );
@@ -601,17 +621,20 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
               )}
             </div>
 
-{topic.choPhepXemDapAn && <div className="quiz-practice">
-            <button disabled={practiceBusy || isSubmitting || !isCurrentAnswered} onClick={async () => {
-              setPracticeBusy(true);
-              const id = question.backendId;
-              const revision = practiceRevision.current;
-              try { const review = await xemDapAnLuyenTap(id, { cauHoiId: id, dapAnId: currentAnswer?.dapAnId, dapAnIds: currentAnswer?.dapAnIds, cauTraLoiText: currentAnswer?.textAnswer, thuTuTokenIds: currentAnswer?.tokenIds, thoiGianTraLoi: 0 }); if (revision === practiceRevision.current) setPractice(prev => ({ ...prev, [id]: review })); }
-              catch (e) { setError(e instanceof Error ? e.message : 'Không xem được đáp án'); }
-              finally { setPracticeBusy(false); }
-            }}>Xem đáp án luyện tập</button>
-            {practice[question.backendId] && <p>{practice[question.backendId].dung ? 'Đúng' : 'Sai'} — {practice[question.backendId].dapAnDungText}<br />{practice[question.backendId].giaiThich}</p>}
-          </div>}
+{topic.choPhepXemDapAn && (
+            <div className="quiz-practice-slot">
+              {review ? (
+                <div role="status" className={`quiz-practice-feedback ${review.dung ? 'is-right' : 'is-wrong'}`}>
+                  <img src={review.dung ? '/images/cat-result-cheer.webp' : '/images/cat-question-sticker.webp'} alt="" />
+                  <div><strong>{review.dung ? '✦ Đỉnh nóc, kịch trần! 🔥 · +100 điểm' : 'Úi, sai mất tiu rồi! 🥺'}</strong>
+                  {!review.dung && <p>Đáp án đúng: {review.dapAnDungText}</p>}</div>
+                </div>
+              ) : (question.nhieuDapAn || question.loaiCauHoi === 'DIEN_TU' || question.loaiCauHoi === 'SAP_XEP') && (
+                <button className="quiz-nav-button quiz-nav-next" disabled={answersLocked || !isCurrentAnswered}
+                  onClick={() => currentAnswer && void gradePractice(currentAnswer)}>Xác nhận đáp án</button>
+              )}
+            </div>
+          )}
           </main>
         </div>
         <footer className="quiz-navigation" aria-label="Điều khiển bài thi">
@@ -623,7 +646,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
             <div className="quiz-navigation-paws" aria-hidden="true"><PawPrint /><PawPrint /><PawPrint /></div>
             <button className="quiz-nav-button quiz-nav-next" onClick={() => goToQuestion(current + 1)} disabled={current === questions.length - 1}>Câu tiếp theo <span aria-hidden="true">→</span></button>
           </nav>
-          <button className="quiz-nav-button quiz-submit quiz-submit-inline" onClick={() => setShowConfirmSubmit(true)}>Nộp bài <span aria-hidden="true">↗</span></button>
+          <button className="quiz-nav-button quiz-submit quiz-submit-inline" disabled={practiceBusy} onClick={() => setShowConfirmSubmit(true)}>Nộp bài <span aria-hidden="true">↗</span></button>
         </footer>
       </div>
 

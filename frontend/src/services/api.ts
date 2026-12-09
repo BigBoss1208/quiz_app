@@ -400,7 +400,7 @@ export const guiDapAn = (
     }),
   });
 
-export const xemDapAnLuyenTap = (id: number, answer: CauTraLoiNopBaiDTO) => request<{ dung: boolean; dapAnDungText: string; giaiThich: string | null }>(`/choi/luyentap/${id}`, { method: 'POST', body: JSON.stringify(answer) });
+export const xemDapAnLuyenTap = (id: number, answer: CauTraLoiNopBaiDTO) => request<{ dung: boolean; dapAnDungText: string; giaiThich: string | null; dapAnDungIds: number[] }>(`/choi/luyentap/${id}`, { method: 'POST', body: JSON.stringify(answer) });
 
 export interface QuizSubmissionPayload {
   attemptId?: string;

@@ -35,7 +35,7 @@ public class QuizPlayService {
     private final KetQuaRepository ketQuaRepository;
     private final BaiLamAdminService baiLamAdminService;
 
-    public record PracticeReview(boolean dung, String dapAnDungText, String giaiThich) {}
+    public record PracticeReview(boolean dung, String dapAnDungText, String giaiThich, List<Long> dapAnDungIds) {}
 
     @Transactional(readOnly = true)
     public PracticeReview practice(Long id, NopBaiRequestDTO.CauTraLoiDTO input) {
@@ -51,7 +51,7 @@ public class QuizPlayService {
             case DIEN_TU -> correct.stream().anyMatch(a -> normalizeText(a.getNoiDung()).equalsIgnoreCase(normalizeText(input.getCauTraLoiText())));
             case SAP_XEP -> correct.stream().map(DapAn::getId).toList().equals(input.getThuTuTokenIds());
         };
-        return new PracticeReview(valid, correct.stream().map(DapAn::getNoiDung).collect(Collectors.joining(q.getLoaiCauHoi() == CauHoi.LoaiCauHoi.SAP_XEP ? " " : " / ")), q.getGiaiThich());
+        return new PracticeReview(valid, correct.stream().map(DapAn::getNoiDung).collect(Collectors.joining(q.getLoaiCauHoi() == CauHoi.LoaiCauHoi.SAP_XEP ? " " : " / ")), q.getGiaiThich(), correct.stream().map(DapAn::getId).toList());
     }
 
     // Lấy toàn bộ câu hỏi của 1 chủ đề để chơi — BẢO VỆ ĐÁP ÁN: KHÔNG kèm đáp án đúng
