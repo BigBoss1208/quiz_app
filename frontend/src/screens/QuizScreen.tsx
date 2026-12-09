@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Topic } from '../data';
 import { layTenNguoiChoi } from '../data';
-import { layCauHoiDeChoi, nopBai, xemDapAnLuyenTap, type AuthUser, type NopBaiResponseDTO } from '../services/api';
+import { layCauHoiDeChoi, nopBai, xemDapAnLuyenTap, type AuthUser, type NopBaiResponseDTO, type QuizSubmissionPayload } from '../services/api';
 import { mapCauHoiToQuestion, type QuestionWithIds } from '../adapters';
 import { restoreDraft, type QuestionAnswerState } from '../quizDraft';
+import StudyBackground from '../components/StudyBackground';
 import './QuizCats.css';
 
 interface Props {
@@ -13,8 +14,6 @@ interface Props {
   onBack: () => void;
 }
 
-const TIMER_SECONDS = 20;
-const ENCOURAGEMENTS = ['Cố lên nhé!', 'Bạn làm được mà!', 'Mèo luôn cổ vũ bạn!', 'Bình tĩnh, từng câu một nhé!', 'Kiên trì thêm một chút nhé!', 'Chúng ta cùng cố gắng nào!'];
 
 function PawPrint({ className }: { className?: string }) {
   return <svg className={className} viewBox="0 0 48 48" fill="currentColor" aria-hidden="true">
@@ -36,33 +35,6 @@ function answerLetter(index: number) {
   return label;
 }
 
-function CircleTimer({ seconds }: { seconds: number }) {
-  const circumference = 2 * Math.PI * 22;
-  const progress = seconds / TIMER_SECONDS;
-  const color = progress > 0.5 ? '#10D5A0' : progress > 0.25 ? '#FFC107' : '#FF557A';
-  return (
-    <div className="relative flex items-center justify-center" style={{ width: 56, height: 56 }}>
-      <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden="true">
-        <circle cx="28" cy="28" r="22" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="4" />
-        <circle
-          cx="28"
-          cy="28"
-          r="22"
-          fill="none"
-          stroke={color}
-          strokeWidth="4"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - progress)}
-          strokeLinecap="round"
-          transform="rotate(-90 28 28)"
-          style={{ transition: 'stroke-dashoffset 900ms linear, stroke 300ms ease' }}
-        />
-      </svg>
-      <span className="absolute font-black text-white text-base">{seconds}</span>
-    </div>
-  );
-}
-
 export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Props) {
   const draftKey = `quiz_draft_${topic.id}_${currentUser?.id ?? 'guest'}`;
 
@@ -76,7 +48,6 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
   const [answers, setAnswers] = useState<Record<number, QuestionAnswerState>>({});
   const [flagged, setFlagged] = useState<Record<number, boolean>>({});
-  const [remainingByQuestion, setRemainingByQuestion] = useState<Record<number, number>>({});
 
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [practice, setPractice] = useState<Record<number, { dung: boolean; dapAnDungText: string; giaiThich: string | null }>>({});
@@ -85,8 +56,23 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   const [startTime, setStartTime] = useState(() => Date.now());
+  const [attemptId, setAttemptId] = useState<string>(() => crypto.randomUUID());
+  const [pendingSubmission, setPendingSubmission] = useState<QuizSubmissionPayload | null>(null);
+  const pendingRequest = useRef<QuizSubmissionPayload | null>(null);
+  const answersLocked = isSubmitting || pendingSubmission !== null;
   const submitting = useRef(false);
-  const timeoutSubmissionAttempted = useRef(false);
+  const paletteToggle = useRef<HTMLButtonElement>(null);
+  const palettePanel = useRef<HTMLDivElement>(null);
+  const submitDialog = useRef<HTMLDivElement>(null);
+  const exitDialog = useRef<HTMLDivElement>(null);
+  const mainContent = useRef<HTMLElement>(null);
+  const practiceRevision = useRef(0);
+
+  useEffect(() => {
+    const main = mainContent.current;
+    if (window.matchMedia('(max-width: 1023px)').matches) main?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    else main?.scrollTo({ top: 0 });
+  }, [current]);
 
   useEffect(() => {
     let alive = true;
@@ -97,7 +83,12 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
       try { raw = localStorage.getItem(draftKey); } catch {}
       const restored = restoreDraft(raw, data.map(mapCauHoiToQuestion), Date.now());
       setQuestions(restored.questions); setAnswers(restored.answers); setFlagged(restored.flagged);
-      setRemainingByQuestion(restored.remaining); setCurrent(restored.current); setStartTime(restored.startedAt);
+      setCurrent(restored.current); setStartTime(restored.startedAt);
+      setAttemptId(restored.attemptId ?? crypto.randomUUID());
+      const pending = restored.pendingSubmission?.chuDeId === Number(topic.id) ? restored.pendingSubmission : null;
+      pendingRequest.current = pending;
+      setPendingSubmission(pending);
+      if (pending) setError('Bài đã gửi đang chờ xác nhận. Nhấn Nộp bài để nhận lại kết quả, không tạo bài nộp mới.');
     }).catch(() => { if (alive) setError('Không tải được câu hỏi cho chủ đề này. Kiểm tra kết nối backend.'); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -105,15 +96,16 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
   // Tự động lưu tiến độ vào localStorage
   useEffect(() => {
-    if (questions.length === 0) return;
+    if (loading || questions.length === 0 || submitting.current) return;
     try {
       localStorage.setItem(
         draftKey,
         JSON.stringify({
-          version: 2,
+          version: 4,
+          attemptId,
+          pendingSubmission,
           answers,
           flagged,
-          remaining: remainingByQuestion,
           currentId: questions[current]?.backendId,
           questionIds: questions.map(q => q.backendId),
           startedAt: startTime,
@@ -123,7 +115,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
     } catch {
       // Bỏ qua nếu localStorage đầy
     }
-  }, [answers, flagged, draftKey, questions, remainingByQuestion, current, startTime]);
+  }, [answers, flagged, draftKey, questions, current, startTime, attemptId, loading, pendingSubmission]);
 
   const question = questions[current];
 
@@ -142,44 +134,50 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
   const currentAnswer = question ? answers[question.backendId] : undefined;
   const isCurrentAnswered = question ? isQuestionAnswered(question) : false;
   const isCurrentFlagged = question ? Boolean(flagged[question.backendId]) : false;
-  const remainingSeconds = question
-    ? remainingByQuestion[question.backendId] ?? TIMER_SECONDS
-    : TIMER_SECONDS;
   const answeredCount = questions.filter(isQuestionAnswered).length;
   const unansweredCount = questions.length - answeredCount;
+  const flaggedCount = questions.filter(item => flagged[item.backendId]).length;
 
-  // Đếm ngược thời gian cho câu hiện tại (đối với trắc nghiệm dừng khi đã chọn)
+  // One dialog for both desktop popover and mobile bottom sheet, with keyboard focus containment.
   useEffect(() => {
-    if (!question || (question.loaiCauHoi === 'TRAC_NGHIEM' && isCurrentAnswered) || remainingSeconds <= 0 || isSubmitting) return;
-    const timerId = window.setTimeout(() => {
-      setRemainingByQuestion((prev) => ({
-        ...prev,
-        [question.backendId]: Math.max(0, (prev[question.backendId] ?? TIMER_SECONDS) - 1),
-      }));
-    }, 1000);
-    return () => window.clearTimeout(timerId);
-  }, [question, isCurrentAnswered, remainingSeconds, isSubmitting]);
-
-  // Tự động chuyển câu khi hết giờ câu đó
-  useEffect(() => {
-    if (!question || remainingSeconds !== 0 || current >= questions.length - 1) return;
-    const advanceId = window.setTimeout(() => {
-      setTransitionDirection('next');
-      setCurrent((index) => Math.min(index + 1, questions.length - 1));
-    }, 350);
-    return () => window.clearTimeout(advanceId);
-  }, [question, remainingSeconds, current, questions.length]);
+    const panel = showConfirmSubmit ? submitDialog.current : showExitConfirm ? exitDialog.current : mobileNavigationOpen ? palettePanel.current : null;
+    if (!panel) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const focusable = () => Array.from(panel.querySelectorAll<HTMLElement>('button:not(:disabled), input, [tabindex="0"]'));
+    (focusable()[0] ?? panel).focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShowConfirmSubmit(false); setShowExitConfirm(false); setMobileNavigationOpen(false);
+      }
+      if (event.key === 'Tab') {
+        const nodes = focusable(); const first = nodes[0]; const last = nodes[nodes.length - 1];
+        if (!first) { event.preventDefault(); return; }
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); if (previous?.isConnected) previous.focus(); };
+  }, [mobileNavigationOpen, showConfirmSubmit, showExitConfirm]);
 
   const goToQuestion = (nextIndex: number) => {
     if (nextIndex < 0 || nextIndex >= questions.length || nextIndex === current) return;
     setTransitionDirection(nextIndex > current ? 'next' : 'previous');
     setCurrent(nextIndex);
+    setMobileNavigationOpen(false);
+  };
+
+  const clearPracticeReview = () => {
+    if (!question) return;
+    practiceRevision.current += 1;
+    setPractice(prev => { const next = { ...prev }; delete next[question.backendId]; return next; });
   };
 
   // Câu cũ chọn một đáp án; câu nhiều đáp án bật/tắt từng lựa chọn.
   const selectChoiceAnswer = (answerId: number) => {
-    if (!question || isSubmitting) return;
-    setPractice(prev => { const next = { ...prev }; delete next[question.backendId]; return next; });
+    if (!question || answersLocked) return;
+    clearPracticeReview();
     setAnswers((prev) => ({
       ...prev,
       [question.backendId]: {
@@ -197,7 +195,8 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
   // Điền từ: nhập nội dung câu trả lời
   const handleTextAnswerChange = (val: string) => {
-    if (!question || isSubmitting) return;
+    if (!question || answersLocked) return;
+    clearPracticeReview();
     setAnswers((prev) => ({
       ...prev,
       [question.backendId]: {
@@ -210,9 +209,10 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
   // Sắp xếp: thêm token vào chuỗi
   const handleAddToken = (tokenId: number) => {
-    if (!question || isSubmitting) return;
+    if (!question || answersLocked) return;
     const currentTokens = answers[question.backendId]?.tokenIds || [];
     if (currentTokens.includes(tokenId)) return;
+    clearPracticeReview();
     const updated = [...currentTokens, tokenId];
     setAnswers((prev) => ({
       ...prev,
@@ -226,7 +226,8 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
   // Sắp xếp: gỡ token khỏi chuỗi
   const handleRemoveToken = (tokenId: number) => {
-    if (!question || isSubmitting) return;
+    if (!question || answersLocked) return;
+    clearPracticeReview();
     const currentTokens = answers[question.backendId]?.tokenIds || [];
     const updated = currentTokens.filter((id) => id !== tokenId);
     setAnswers((prev) => ({
@@ -241,7 +242,8 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
   // Sắp xếp: xóa làm lại
   const handleResetTokens = () => {
-    if (!question || isSubmitting) return;
+    if (!question || answersLocked) return;
+    clearPracticeReview();
     setAnswers((prev) => ({
       ...prev,
       [question.backendId]: {
@@ -253,9 +255,10 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
   // Sắp xếp: hoàn tác từ cuối
   const handleUndoLastToken = () => {
-    if (!question || isSubmitting) return;
+    if (!question || answersLocked) return;
     const currentTokens = answers[question.backendId]?.tokenIds || [];
     if (currentTokens.length === 0) return;
+    clearPracticeReview();
     const updated = currentTokens.slice(0, -1);
     setAnswers((prev) => ({
       ...prev,
@@ -267,7 +270,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
   };
 
   const toggleFlag = () => {
-    if (!question) return;
+    if (!question || isSubmitting) return;
     setFlagged((prev) => ({
       ...prev,
       [question.backendId]: !prev[question.backendId],
@@ -284,7 +287,8 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
     setError(null);
 
     try {
-      const result = await nopBai({
+      const payload: QuizSubmissionPayload = pendingRequest.current ?? {
+        attemptId,
         chuDeId: Number(topic.id),
         tenNguoiChoi: currentUser?.hoTen || layTenNguoiChoi(),
         userId: currentUser?.id ?? null,
@@ -297,10 +301,20 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
             dapAnId: !item.nhieuDapAn && (item.loaiCauHoi === 'TRAC_NGHIEM' || !item.loaiCauHoi) ? ans?.dapAnId ?? null : null,
             cauTraLoiText: item.loaiCauHoi === 'DIEN_TU' ? (ans?.textAnswer ?? '') : null,
             thuTuTokenIds: item.loaiCauHoi === 'SAP_XEP' ? (ans?.tokenIds ?? []) : null,
-            thoiGianTraLoi: TIMER_SECONDS - (remainingByQuestion[item.backendId] ?? TIMER_SECONDS),
+            thoiGianTraLoi: 0, // Legacy API field; scoring is independent of per-question speed.
           };
         }),
-      });
+      };
+      if (!pendingRequest.current) {
+        pendingRequest.current = payload;
+        setPendingSubmission(payload);
+        try {
+          localStorage.setItem(draftKey, JSON.stringify({ version: 4, attemptId, pendingSubmission: payload,
+            answers, flagged, currentId: questions[current]?.backendId, questionIds: questions.map(q => q.backendId),
+            startedAt: startTime, savedAt: Date.now() }));
+        } catch { /* In-memory retries still reuse the same key if browser storage is unavailable. */ }
+      }
+      const result = await nopBai(payload);
 
       // Xóa bản nháp khi nộp bài thành công
       try {
@@ -313,30 +327,13 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
     } catch (submitError) {
       setError(
         submitError instanceof Error
-          ? `Nộp bài thất bại: ${submitError.message}`
+          ? `Chưa nhận được xác nhận nộp bài: ${submitError.message}. Bài đã gửi được giữ nguyên để thử lại an toàn.`
           : 'Nộp bài thất bại. Vui lòng thử lại.',
       );
       submitting.current = false;
       setIsSubmitting(false);
     }
-  }, [answers, currentUser, draftKey, onFinish, questions, remainingByQuestion, startTime, topic.id]);
-
-  // Tự động nộp khi câu cuối cùng hết giờ
-  useEffect(() => {
-    if (
-      current !== questions.length - 1 ||
-      remainingSeconds !== 0 ||
-      isSubmitting ||
-      timeoutSubmissionAttempted.current
-    )
-      return;
-
-    const timeoutId = window.setTimeout(() => {
-      timeoutSubmissionAttempted.current = true;
-      void submitQuiz();
-    }, 350);
-    return () => window.clearTimeout(timeoutId);
-  }, [current, isSubmitting, questions.length, remainingSeconds, submitQuiz]);
+  }, [answers, currentUser, draftKey, onFinish, questions, startTime, topic.id, attemptId, flagged, current]);
 
   const handleExitClick = () => {
     if (answeredCount > 0) {
@@ -383,82 +380,40 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
   if (!question) return null;
 
+  const nearby = Array.from({ length: Math.min(3, questions.length) }, (_, offset) => Math.max(0, Math.min(current - 1, questions.length - 3)) + offset);
+  const numberClass = (index: number) => `${index === current ? ' is-current' : ''}${isQuestionAnswered(questions[index]) ? ' is-answered' : ''}${flagged[questions[index].backendId] ? ' is-flagged' : ''}`;
+  const numberLabel = (index: number) => `Câu ${index + 1}${isQuestionAnswered(questions[index]) ? ', đã làm' : ', chưa làm'}${flagged[questions[index].backendId] ? ', có cờ' : ''}`;
+
   return (
-    <div className="quiz-page">
+    <StudyBackground className="quiz-page quiz-lms">
+      <header className="quiz-site-header">
+        <button className="quiz-brand" onClick={handleExitClick} aria-label="Quiz ManhNhom — về trang chủ">
+          <img src="/images/cat-question-sticker.webp" alt="" width="48" height="48" />
+          <span><strong>Quiz <b>ManhNhom</b></strong><small>Học mà chơi, chơi mà học!</small></span>
+        </button>
+        <span className="quiz-site-mode">▤ Đang làm bài</span>
+        <span className="quiz-user">{currentUser?.hoTen || 'Khách'}</span>
+      </header>
       <div className="quiz-layout">
-        {/* HEADER ĐỀ THI */}
-        <header className="quiz-header">
-          <button type="button" onClick={handleExitClick} className="quiz-exit" title="Thoát khỏi bài thi">
-            <span aria-hidden="true">←</span> Thoát
-          </button>
-
-          <div className="quiz-heading">
-            <div className="flex items-center gap-2">
-              <span className="text-xl">{topic.emoji}</span>
-              <p className="quiz-topic">{topic.name}</p>
-              {topic.category && (
-                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-xs font-bold text-purple-200 bg-purple-900/40 border border-purple-500/20">
-                  {topic.category}
-                </span>
-              )}
+        <div className="quiz-stage">
+          <header className="quiz-header">
+            <div className="quiz-header-actions">
+              <button type="button" onClick={handleExitClick} className="quiz-exit"><span aria-hidden="true">←</span> Thoát</button>
+              <span className="quiz-completed" aria-label={`Đã trả lời ${answeredCount} trên ${questions.length} câu`}>▤ <strong>{answeredCount}/{questions.length}</strong></span>
             </div>
-            <p className="quiz-answered">
-              Đã làm <strong>{answeredCount}</strong> / {questions.length} câu
-            </p>
-          </div>
-
-          {/* Nút mở Palette Drawer trên Mobile */}
-          <button
-            type="button"
-            onClick={() => setMobileNavigationOpen(true)}
-            className="quiz-palette-toggle md:hidden flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-purple-200 bg-purple-950/60 border border-purple-500/30"
-          >
-            <span>📋</span>
-            <span>{answeredCount}/{questions.length}</span>
-          </button>
-
-          <div className="quiz-clock" aria-label={`Còn ${remainingSeconds} giây`}>
-            <CircleTimer seconds={remainingSeconds} />
-            <span className="quiz-clock-unit">giây</span>
-          </div>
-
-          {/* Thanh tiến độ */}
-          <div className="quiz-progress">
-            <div className="quiz-progress-copy">
-              <span>Tiến độ bài thi</span>
-              <strong>Câu {current + 1} / {questions.length}</strong>
+            <div className="quiz-encouragement">
+              <div className="quiz-encouragement-cat" aria-hidden="true"><img src="/images/cat-question-sticker.webp" alt="" width="120" height="120" /><PawPrint /></div>
+              <div><h2>Bình tĩnh, đọc kỹ câu hỏi nhé!</h2><p>Kiến thức vững vàng sẽ đưa bạn đến kết quả tuyệt vời! <span aria-hidden="true">💜</span></p></div>
             </div>
-            <div
-              className="quiz-progress-track"
-              role="progressbar"
-              aria-label="Tiến độ bài làm"
-              aria-valuemin={0}
-              aria-valuemax={questions.length}
-              aria-valuenow={current + 1}
-            >
-              <div
-                className="quiz-progress-fill"
-                style={{ width: `${((current + 1) / questions.length) * 100}%` }}
-              />
+            <div className="quiz-progress">
+              <div className="quiz-progress-copy"><span>Tiến độ bài thi</span><strong>Câu {current + 1} / {questions.length}</strong></div>
+              <div className="quiz-progress-track" role="progressbar" aria-label="Tiến độ bài làm" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount} aria-valuetext={`${answeredCount}/${questions.length} câu đã trả lời`}>
+                <div className="quiz-progress-fill" style={{width:`${answeredCount / questions.length * 100}%`}} />
+              </div>
             </div>
-          </div>
-        </header>
-
-        {/* WORKSPACE: VÙNG CÂU HỎI CHÍNH Ở TRÁI, PALETTE SỐ CÂU Ở PHẢI */}
-        <div className="quiz-workspace">
-          {/* VÙNG CÂU HỎI CHÍNH */}
-          <main className="quiz-main">
+          </header>
+          <main ref={mainContent} className="quiz-main">
             {error && <p role="alert" className="quiz-error">{error}</p>}
-            {topic.choPhepXemDapAn && question && <div className="quiz-error">
-              <button disabled={practiceBusy || isSubmitting || !isCurrentAnswered} onClick={async () => {
-                setPracticeBusy(true);
-                try { const review = await xemDapAnLuyenTap(question.backendId, { cauHoiId: question.backendId, dapAnId: currentAnswer?.dapAnId, dapAnIds: currentAnswer?.dapAnIds, cauTraLoiText: currentAnswer?.textAnswer, thuTuTokenIds: currentAnswer?.tokenIds, thoiGianTraLoi: 0 }); setPractice(prev => ({ ...prev, [question.backendId]: review })); }
-                catch (e) { setError(e instanceof Error ? e.message : 'Không xem được đáp án'); }
-                finally { setPracticeBusy(false); }
-              }}>Xem đáp án luyện tập</button>
-              {practice[question.backendId] && <p>{practice[question.backendId].dung ? 'Đúng' : 'Sai'} — {practice[question.backendId].dapAnDungText}<br />{practice[question.backendId].giaiThich}</p>}
-            </div>}
-
             <div
               key={question.backendId}
               className={`quiz-question-transition ${transitionDirection === 'next' ? 'from-right' : 'from-left'}`}
@@ -482,6 +437,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
               <button
                 type="button"
                 onClick={toggleFlag}
+                aria-pressed={isCurrentFlagged}
                 className={`quiz-nav-button quiz-nav-flag${isCurrentFlagged ? ' is-active' : ''}`}
                 title="Đánh dấu câu này để xem lại sau"
               >
@@ -523,12 +479,13 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                       className="quiz-fill-input"
                       autoComplete="off"
                       spellCheck="false"
-                      disabled={isSubmitting}
+                      disabled={answersLocked}
                     />
                     {(currentAnswer?.textAnswer ?? '').length > 0 && (
                       <button
                         type="button"
                         onClick={() => handleTextAnswerChange('')}
+                        disabled={answersLocked}
                         className="quiz-fill-clear"
                         title="Xóa nhanh nội dung"
                       >
@@ -560,6 +517,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                             key={token.id}
                             type="button"
                             onClick={() => handleRemoveToken(token.id)}
+                            disabled={answersLocked}
                             className="quiz-token-chip is-in-assembled"
                             title="Chạm để gỡ từ này"
                           >
@@ -578,7 +536,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                       <button
                         type="button"
                         onClick={handleUndoLastToken}
-                        disabled={(currentAnswer?.tokenIds?.length ?? 0) === 0 || isSubmitting}
+                        disabled={(currentAnswer?.tokenIds?.length ?? 0) === 0 || answersLocked}
                         className="quiz-reorder-btn"
                         title="Gỡ từ vừa ghép gần nhất"
                       >
@@ -587,7 +545,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                       <button
                         type="button"
                         onClick={handleResetTokens}
-                        disabled={(currentAnswer?.tokenIds?.length ?? 0) === 0 || isSubmitting}
+                        disabled={(currentAnswer?.tokenIds?.length ?? 0) === 0 || answersLocked}
                         className="quiz-reorder-btn"
                         title="Đặt lại tất cả các từ"
                       >
@@ -605,7 +563,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                           key={token.id}
                           type="button"
                           onClick={() => handleAddToken(token.id)}
-                          disabled={isPlaced || isSubmitting}
+                          disabled={isPlaced || answersLocked}
                           className={`quiz-token-chip${isPlaced ? ' is-placed' : ''}`}
                         >
                           {token.noiDung}
@@ -618,7 +576,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
               {/* DẠNG 3: TRẮC NGHIỆM A/B/C/D (TRAC_NGHIEM) */}
               {(question.loaiCauHoi === 'TRAC_NGHIEM' || !question.loaiCauHoi) && (
-                <section className="quiz-answers" aria-label="Các phương án trả lời">
+                <section className={`quiz-answers${question.answers.some(answer => answer.length > 90 || answer.includes("\n")) ? " has-long-answers" : ""}`} aria-label="Các phương án trả lời">
                   {question.answers.map((answer, index) => {
                     const answerId = question.answerIds[index];
                     const isSelected = (currentAnswer?.dapAnIds ?? (currentAnswer?.dapAnId != null ? [currentAnswer.dapAnId] : [])).includes(answerId);
@@ -627,6 +585,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                         key={answerId}
                         type="button"
                         onClick={() => selectChoiceAnswer(answerId)}
+                        disabled={answersLocked}
                         aria-pressed={isSelected}
                         className={`quiz-answer${isSelected ? ' is-selected' : ''}`}
                       >
@@ -642,209 +601,55 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
               )}
             </div>
 
-            {/* THANH ĐIỀU HƯỚNG PHÍA DƯỚI (BOTTOM BAR) */}
-            <div className="quiz-navigation">
-              <button
-                type="button"
-                onClick={() => goToQuestion(current - 1)}
-                disabled={current === 0}
-                className="quiz-nav-button quiz-nav-secondary"
-              >
-                <span aria-hidden="true">←</span>
-                <span>Câu trước</span>
-              </button>
-
-              <div className="quiz-navigation-paws" aria-hidden="true">
-                <PawPrint /><PawPrint /><PawPrint />
-                <svg className="quiz-paw-trail" viewBox="0 0 180 28" fill="none"><path d="M2 23C56 32 78-4 126 10c18 5 28 13 52 8" stroke="currentColor" strokeWidth="1.5" /></svg>
-              </div>
-              <button
-                type="button"
-                onClick={() => goToQuestion(current + 1)}
-                disabled={current === questions.length - 1}
-                className="quiz-nav-button quiz-nav-secondary quiz-nav-next"
-              >
-                <span>Câu tiếp theo</span>
-                <span aria-hidden="true">→</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowConfirmSubmit(true)}
-                className="quiz-nav-button quiz-submit quiz-submit-inline"
-              >
-                <span>Nộp bài</span>
-                <span aria-hidden="true">↗</span>
-              </button>
-            </div>
+{topic.choPhepXemDapAn && <div className="quiz-practice">
+            <button disabled={practiceBusy || isSubmitting || !isCurrentAnswered} onClick={async () => {
+              setPracticeBusy(true);
+              const id = question.backendId;
+              const revision = practiceRevision.current;
+              try { const review = await xemDapAnLuyenTap(id, { cauHoiId: id, dapAnId: currentAnswer?.dapAnId, dapAnIds: currentAnswer?.dapAnIds, cauTraLoiText: currentAnswer?.textAnswer, thuTuTokenIds: currentAnswer?.tokenIds, thoiGianTraLoi: 0 }); if (revision === practiceRevision.current) setPractice(prev => ({ ...prev, [id]: review })); }
+              catch (e) { setError(e instanceof Error ? e.message : 'Không xem được đáp án'); }
+              finally { setPracticeBusy(false); }
+            }}>Xem đáp án luyện tập</button>
+            {practice[question.backendId] && <p>{practice[question.backendId].dung ? 'Đúng' : 'Sai'} — {practice[question.backendId].dapAnDungText}<br />{practice[question.backendId].giaiThich}</p>}
+          </div>}
           </main>
-
-          {/* QUESTION PALETTE: BẢNG SỐ CÂU Ở BÊN PHẢI (DESKTOP) & DRAWER (MOBILE) */}
-          <aside
-            id="quiz-question-navigation"
-            className={`quiz-sidebar${mobileNavigationOpen ? ' is-open' : ''}`}
-          >
-            <div className="quiz-cheer-banner" aria-label="Lời động viên">
-              <PawPrint className="quiz-cheer-paw" />
-              <p>{ENCOURAGEMENTS[current % ENCOURAGEMENTS.length]}</p>
-              <img src="/images/cat-orange-cheer.webp" alt="" width="300" height="140" />
-              <span className="quiz-cheer-heart" aria-hidden="true">♡</span>
-              <span className="quiz-cheer-star" aria-hidden="true">✧</span>
-            </div>
-            <div className="quiz-palette-card">
-            {/* Header cho Drawer trên Mobile */}
-            <div className="quiz-drawer-header md:hidden">
-              <div>
-                <h2 className="text-white font-extrabold text-base">Danh sách câu hỏi</h2>
-                <p className="text-purple-300/70 text-xs">Chạm vào số câu để chuyển nhanh</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMobileNavigationOpen(false)}
-                className="quiz-drawer-close"
-                aria-label="Đóng bảng câu hỏi"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="quiz-sidebar-heading hidden md:flex">
-              <div>
-                <h2>Bảng câu hỏi</h2>
-                <p>Chọn câu để chuyển</p>
-              </div>
-              <span>{answeredCount}/{questions.length}</span>
-            </div>
-
-            {/* LƯỚI SỐ CÂU HỎI: CHỈ HIỂN THỊ SỐ THỨ TỰ (CĂN CHÍNH GIỮA) */}
-            <nav aria-label="Điều hướng câu hỏi" className="quiz-question-list">
-              {questions.map((item, index) => {
-                const isAnswered = isQuestionAnswered(item);
-                const isCurrent = index === current;
-                const isItemFlagged = Boolean(flagged[item.backendId]);
-
-                return (
-                  <button
-                    key={item.backendId}
-                    type="button"
-                    onClick={() => {
-                      goToQuestion(index);
-                      setMobileNavigationOpen(false);
-                    }}
-                    aria-label={`Câu ${index + 1}${isAnswered ? ', đã làm' : ', chưa làm'}${isItemFlagged ? ', có cờ' : ''}`}
-                    aria-current={isCurrent ? 'step' : undefined}
-                    className={`quiz-question-number${isCurrent ? ' is-current' : ''}${isAnswered ? ' is-answered' : ''}${isItemFlagged ? ' is-flagged' : ''}`}
-                  >
-                    <span>{index + 1}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* CHÚ GIẢI TRẠNG THÁI */}
-            <div className="quiz-sidebar-legend">
-              <span><i className="is-answered" /> Đã làm</span>
-              <span><i className="is-unanswered" /> Chưa làm</span>
-              <span><i className="is-current" /> Đang chọn</span>
-              <span><i className="is-flagged" /> Đánh dấu</span>
-            </div>
-            <div className="quiz-summary"><h3>Tóm tắt bài làm</h3><p><span>Đã trả lời</span><strong>{answeredCount}</strong></p><p><span>Chưa trả lời</span><strong>{unansweredCount}</strong></p><p><span>Đã đánh dấu</span><strong>{questions.filter(q => flagged[q.backendId]).length}</strong></p><p className="quiz-summary-total"><span>Tổng số câu</span><strong>{questions.length}</strong></p></div>
-            <button className="quiz-nav-button quiz-submit quiz-submit-sidebar" onClick={() => setShowConfirmSubmit(true)} disabled={isSubmitting}>↗ Nộp bài ngay</button>
-            </div>
-          </aside>
         </div>
+        <footer className="quiz-navigation" aria-label="Điều khiển bài thi">
+          <div className="quiz-exam-info"><span aria-hidden="true">▣</span><div><small>Đề thi · {topic.category}</small><strong>Môn: {topic.name}</strong></div></div>
+          <nav className="quiz-navigation-center" aria-label="Chuyển câu hỏi">
+            <button ref={paletteToggle} className="quiz-palette-toggle" aria-label="Mở danh sách câu hỏi" aria-expanded={mobileNavigationOpen} aria-controls="quiz-question-navigation" onClick={() => setMobileNavigationOpen(true)}>☰</button>
+            <div className="quiz-nearby">{nearby.map(index => <button key={index} className={`quiz-step-number${numberClass(index)}`} aria-label={numberLabel(index)} aria-current={index === current ? 'step' : undefined} onClick={() => goToQuestion(index)}>{index + 1}</button>)}</div>
+            <button className="quiz-nav-button quiz-nav-secondary quiz-nav-previous" onClick={() => goToQuestion(current - 1)} disabled={current === 0}><span aria-hidden="true">←</span> Câu trước</button>
+            <div className="quiz-navigation-paws" aria-hidden="true"><PawPrint /><PawPrint /><PawPrint /></div>
+            <button className="quiz-nav-button quiz-nav-next" onClick={() => goToQuestion(current + 1)} disabled={current === questions.length - 1}>Câu tiếp theo <span aria-hidden="true">→</span></button>
+          </nav>
+          <button className="quiz-nav-button quiz-submit quiz-submit-inline" onClick={() => setShowConfirmSubmit(true)}>Nộp bài <span aria-hidden="true">↗</span></button>
+        </footer>
       </div>
 
-      {/* MODAL GAMING UI: XÁC NHẬN NỘP BÀI THI */}
-      {showConfirmSubmit && (
-        <div className="quiz-modal-backdrop" onClick={() => setShowConfirmSubmit(false)}>
-          <div className="quiz-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="text-4xl mb-2">📝</div>
-            <h2 className="text-white font-black text-2xl" style={{ fontFamily: 'Baloo 2' }}>
-              Xác nhận nộp bài thi
-            </h2>
-            <p className="text-white/70 text-sm mt-1">
-              Bạn có chắc chắn muốn nộp bài để hệ thống chấm điểm không?
-            </p>
-
-            <div className="quiz-modal-stats">
-              <div className="quiz-modal-stat-box">
-                <div className="text-white/60 text-xs font-bold">Tổng số</div>
-                <div className="text-white font-extrabold text-xl mt-0.5">{questions.length}</div>
-              </div>
-              <div className="quiz-modal-stat-box" style={{ borderColor: 'rgba(16, 213, 160, 0.4)' }}>
-                <div className="text-emerald-400 text-xs font-bold">Đã làm</div>
-                <div className="text-emerald-300 font-extrabold text-xl mt-0.5">{answeredCount}</div>
-              </div>
-              <div className="quiz-modal-stat-box" style={{ borderColor: unansweredCount > 0 ? 'rgba(245, 158, 11, 0.4)' : 'rgba(255,255,255,0.1)' }}>
-                <div className="text-amber-400 text-xs font-bold">Chưa làm</div>
-                <div className="text-amber-300 font-extrabold text-xl mt-0.5">{unansweredCount}</div>
-              </div>
-            </div>
-
-            {unansweredCount > 0 && (
-              <div className="p-3 mb-5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs font-semibold leading-relaxed">
-                ⚠️ Bạn vẫn còn <strong>{unansweredCount}</strong> câu chưa hoàn thành. Các câu này sẽ được tính là chưa trả lời.
-              </div>
-            )}
-
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setShowConfirmSubmit(false)}
-                className="btn-bounce flex-1 py-3 rounded-xl font-extrabold text-sm text-white/80 bg-white/10 hover:bg-white/15"
-              >
-                Tiếp tục làm
-              </button>
-              <button
-                type="button"
-                onClick={() => void submitQuiz()}
-                className="btn-bounce flex-1 py-3 rounded-xl font-extrabold text-sm text-white"
-                style={{
-                  background: 'linear-gradient(135deg, #6C5CE7, #4834D4)',
-                  boxShadow: '0 8px 24px rgba(108, 92, 231, 0.5)',
-                }}
-              >
-                Xác nhận nộp bài
-              </button>
-            </div>
-          </div>
+      {mobileNavigationOpen && <div className="quiz-palette-overlay" onClick={() => setMobileNavigationOpen(false)}>
+        <div ref={palettePanel} className="quiz-palette-panel" role="dialog" aria-modal="true" aria-labelledby="quiz-palette-title" id="quiz-question-navigation" tabIndex={-1} onClick={event => event.stopPropagation()}>
+          <div className="quiz-palette-heading"><div><h2 id="quiz-palette-title">Danh sách câu hỏi</h2><p>{answeredCount}/{questions.length} câu đã trả lời · {flaggedCount} câu đánh dấu</p></div><button className="quiz-drawer-close" aria-label="Đóng bảng câu hỏi" onClick={() => setMobileNavigationOpen(false)}>×</button></div>
+          <nav className="quiz-question-list" aria-label="Điều hướng câu hỏi">{questions.map((item, index) => <button key={item.backendId} className={`quiz-question-number${numberClass(index)}`} aria-label={numberLabel(index)} aria-current={index === current ? 'step' : undefined} onClick={() => {goToQuestion(index); setMobileNavigationOpen(false);}}>{index + 1}</button>)}</nav>
+          <div className="quiz-sidebar-legend"><span><i className="is-current" /> Đang chọn</span><span><i className="is-answered" /> Đã làm</span><span><i className="is-unanswered" /> Chưa làm</span><span><i className="is-flagged" /> Đánh dấu</span></div>
         </div>
-      )}
+      </div>}
 
-      {/* MODAL XÁC NHẬN KHI BẤM NÚT THOÁT */}
-      {showExitConfirm && (
-        <div className="quiz-modal-backdrop" onClick={() => setShowExitConfirm(false)}>
-          <div className="quiz-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="text-4xl mb-2">🚪</div>
-            <h2 className="text-white font-black text-2xl" style={{ fontFamily: 'Baloo 2' }}>
-              Rời khỏi bài thi?
-            </h2>
-            <p className="text-white/70 text-sm mt-2 mb-6">
-              Tiến độ bài làm hiện tại của bạn đã được tự động lưu tạm trên trình duyệt. Bạn có thể quay lại tiếp tục bất cứ lúc nào.
-            </p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setShowExitConfirm(false)}
-                className="btn-bounce flex-1 py-3 rounded-xl font-extrabold text-sm text-white/80 bg-white/10 hover:bg-white/15"
-              >
-                Ở lại làm tiếp
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowExitConfirm(false);
-                  onBack();
-                }}
-                className="btn-bounce flex-1 py-3 rounded-xl font-extrabold text-sm text-white bg-red-600 hover:bg-red-500"
-              >
-                Rời bài thi
-              </button>
-            </div>
-          </div>
+      {showConfirmSubmit && <div className="quiz-modal-backdrop" onClick={() => setShowConfirmSubmit(false)}>
+        <div ref={submitDialog} className="quiz-modal-card" role="dialog" aria-modal="true" aria-labelledby="quiz-submit-title" tabIndex={-1} onClick={event => event.stopPropagation()}>
+          <img className="quiz-modal-cat" src="/images/cat-question-sticker.webp" alt="" width="74" height="74" />
+          <h2 id="quiz-submit-title">Xác nhận nộp bài thi</h2><p>Kiểm tra lại bài làm trước khi nộp nhé!</p>
+          <div className="quiz-modal-stats">{[['Tổng số',questions.length],['Đã làm',answeredCount],['Chưa làm',unansweredCount],['Đánh dấu',flaggedCount]].map(([label,count]) => <div className="quiz-modal-stat-box" key={label}><small>{label}</small><strong>{count}</strong></div>)}</div>
+          {unansweredCount > 0 && <p className="quiz-submit-warning">Bạn vẫn còn câu hỏi chưa trả lời. Hãy kiểm tra lại trước khi nộp bài nhé!</p>}
+          <div className="quiz-modal-actions"><button className="quiz-nav-button quiz-nav-secondary" onClick={() => setShowConfirmSubmit(false)}>Tiếp tục làm bài</button><button className="quiz-nav-button quiz-nav-next" onClick={() => void submitQuiz()} disabled={isSubmitting}>Xác nhận nộp bài</button></div>
         </div>
-      )}
-    </div>
+      </div>}
+      {showExitConfirm && <div className="quiz-modal-backdrop" onClick={() => setShowExitConfirm(false)}>
+        <div ref={exitDialog} className="quiz-modal-card" role="dialog" aria-modal="true" aria-labelledby="quiz-exit-title" tabIndex={-1} onClick={event => event.stopPropagation()}>
+          <h2 id="quiz-exit-title">Rời khỏi bài thi?</h2><p>Tiến độ đã được lưu tạm trên trình duyệt. Bạn có thể quay lại làm tiếp.</p>
+          <div className="quiz-modal-actions"><button className="quiz-nav-button quiz-nav-secondary" onClick={() => setShowExitConfirm(false)}>Ở lại làm tiếp</button><button className="quiz-nav-button quiz-nav-next" onClick={onBack}>Rời bài thi</button></div>
+        </div>
+      </div>}
+    </StudyBackground>
   );
 }

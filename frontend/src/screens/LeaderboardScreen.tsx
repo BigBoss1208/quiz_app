@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Topic, Player } from '../data';
 import { layDanhSachChuDeThongKe, type ChuDeThongKeDTO } from '../services/api';
 import { mapTopDiemToPlayers } from '../adapters';
+import StudyBackground from '../components/StudyBackground';
 
 interface Props {
   topics: Topic[];
@@ -67,9 +68,7 @@ export default function LeaderboardScreen({ topics, onBack }: Props) {
   })();
 
   return (
-    <div className="min-h-screen" style={{ background: 'linear-gradient(160deg, #0f0c29 0%, #1a1048 50%, #24243e 100%)' }}>
-      <div className="fixed top-0 left-1/2 w-[500px] h-[500px] rounded-full opacity-10 pointer-events-none"
-        style={{ background: 'radial-gradient(circle, #FFC107, transparent)', filter: 'blur(80px)', transform: 'translateX(-50%)' }} />
+    <StudyBackground>
 
       <div className="relative z-10 max-w-xl mx-auto px-4 py-6">
         <div className="flex items-center gap-3 mb-6">
@@ -136,6 +135,6 @@ export default function LeaderboardScreen({ topics, onBack }: Props) {
           </>
         )}
       </div>
-    </div>
+    </StudyBackground>
   );
 }

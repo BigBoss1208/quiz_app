@@ -7,6 +7,7 @@ import { layDanhSachChuDeThongKe, type ChatQuestionContext, type NopBaiResponseD
 import { mapTopDiemToPlayers } from '../adapters';
 
 import StudyChatWidget from '../components/StudyChatWidget';
+import StudyBackground from '../components/StudyBackground';
 import './ResultScreen.css';
 
 interface Props {
@@ -150,7 +151,7 @@ export default function ResultScreen({ topicId, result, onReplay, onHome, onLead
 
   return (
 
-    <div className="result-page">
+    <StudyBackground className="result-page">
 
       {celebrate && <Confetti />}
 
@@ -448,7 +449,7 @@ export default function ResultScreen({ topicId, result, onReplay, onHome, onLead
 
       </main>
 
-    </div>
+    </StudyBackground>
 
   );
 

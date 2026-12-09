@@ -26,9 +26,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class QuizPlayService {
 
+    // A correct answer has the same value regardless of time spent or revisions before submission.
     private static final int DIEM_MOI_CAU_DUNG = 100;
-    private static final int DIEM_THUONG_MOI_GIAY = 10;
-    private static final int THOI_GIAN_MOI_CAU_GIAY = 20;
 
     private final ChuDeRepository chuDeRepository;
     private final CauHoiRepository cauHoiRepository;
@@ -162,9 +161,6 @@ public class QuizPlayService {
             List<Long> thuTuTokenIdsDaChon = null;
             List<Long> thuTuTokenIdsDung = null;
 
-            int thoiGianTraLoi = traLoi == null ? THOI_GIAN_MOI_CAU_GIAY
-                    : Math.max(0, Math.min(THOI_GIAN_MOI_CAU_GIAY, traLoi.getThoiGianTraLoi()));
-
             if (loai == CauHoi.LoaiCauHoi.DIEN_TU) {
                 // ===== CHẤM ĐIỂM CÂU ĐIỀN TỪ =====
                 List<DapAn> dapAnDungList = cauHoi.getDanhSachDapAn().stream()
@@ -191,7 +187,7 @@ public class QuizPlayService {
                     if (isCorrect) {
                         soCauDung++;
                         ketQua = "DUNG";
-                        diemSo += DIEM_MOI_CAU_DUNG + (THOI_GIAN_MOI_CAU_GIAY - thoiGianTraLoi) * DIEM_THUONG_MOI_GIAY;
+                        diemSo += DIEM_MOI_CAU_DUNG;
                     } else {
                         soCauSai++;
                         ketQua = "SAI";
@@ -229,7 +225,7 @@ public class QuizPlayService {
                     if (validTokens && userTokenIds.equals(thuTuTokenIdsDung)) {
                         soCauDung++;
                         ketQua = "DUNG";
-                        diemSo += DIEM_MOI_CAU_DUNG + (THOI_GIAN_MOI_CAU_GIAY - thoiGianTraLoi) * DIEM_THUONG_MOI_GIAY;
+                        diemSo += DIEM_MOI_CAU_DUNG;
                     } else {
                         soCauSai++;
                         ketQua = "SAI";
@@ -251,7 +247,7 @@ public class QuizPlayService {
                 } else if (new HashSet<>(selected).equals(correct.stream().map(DapAn::getId).collect(Collectors.toSet()))) {
                     soCauDung++;
                     ketQua = "DUNG";
-                    diemSo += DIEM_MOI_CAU_DUNG + (THOI_GIAN_MOI_CAU_GIAY - thoiGianTraLoi) * DIEM_THUONG_MOI_GIAY;
+                    diemSo += DIEM_MOI_CAU_DUNG;
                 } else {
                     soCauSai++;
                     ketQua = "SAI";

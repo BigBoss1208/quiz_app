@@ -2,7 +2,7 @@
   --result-border: #8e63ca4d;
   min-height: 100dvh;
   color: #f8fafc;
-  background: radial-gradient(ellipse at 48% 20%, #50249347, transparent 48%), #0d1025;
+  background: var(--study-background);
   font-family: "Nunito", sans-serif;
   overflow-x: clip;
 }

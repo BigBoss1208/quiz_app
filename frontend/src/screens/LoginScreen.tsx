@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { dangNhap, dangKy, luuAuth, type AuthUser } from "../services/api"
+import StudyBackground from "../components/StudyBackground"
 
 interface Props {
   onLogin: (user: AuthUser) => void
@@ -43,19 +44,7 @@ export default function LoginScreen({ onLogin, onSkip }: Props) {
   }
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden"
-      style={{ background: "linear-gradient(160deg, #0f0c29 0%, #1a1048 55%, #24243e 100%)" }}
-    >
-      <div className="fixed pointer-events-none" style={{ top: "-10%", left: "-10%", width: 500, height: 500, borderRadius: "50%", background: "radial-gradient(circle, #6C5CE7, transparent)", filter: "blur(80px)", opacity: 0.25 }} />
-      <div className="fixed pointer-events-none" style={{ bottom: "-10%", right: "-10%", width: 400, height: 400, borderRadius: "50%", background: "radial-gradient(circle, #FF6B6B, transparent)", filter: "blur(70px)", opacity: 0.18 }} />
-      <div className="fixed pointer-events-none" style={{ top: "40%", right: "5%", width: 300, height: 300, borderRadius: "50%", background: "radial-gradient(circle, #00D9A5, transparent)", filter: "blur(60px)", opacity: 0.12 }} />
-
-      <div className="fixed top-8 left-8 text-4xl animate-float opacity-40">⭐</div>
-      <div className="fixed top-20 right-16 text-3xl animate-float opacity-30" style={{ animationDelay: "0.8s" }}>🎮</div>
-      <div className="fixed bottom-16 left-12 text-3xl animate-float opacity-30" style={{ animationDelay: "1.5s" }}>🔥</div>
-      <div className="fixed bottom-8 right-10 text-4xl animate-float opacity-25" style={{ animationDelay: "0.4s" }}>⚡</div>
-      <div className="fixed top-1/2 left-6 text-2xl animate-float opacity-20" style={{ animationDelay: "2s" }}>🎯</div>
+    <StudyBackground className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden">
 
       <div className={`relative w-full max-w-sm animate-slide-up ${shaking ? "animate-shake" : ""}`} style={{ zIndex: 10 }}>
         <div className="text-center mb-6">
@@ -144,6 +133,6 @@ export default function LoginScreen({ onLogin, onSkip }: Props) {
           {tab === "login" ? "✨ Chưa có tài khoản? Đăng ký ngay" : "← Đã có tài khoản? Đăng nhập"}
         </button>
       </div>
-    </div>
+    </StudyBackground>
   )
 }

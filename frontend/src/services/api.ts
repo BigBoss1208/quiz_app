@@ -402,13 +402,16 @@ export const guiDapAn = (
 
 export const xemDapAnLuyenTap = (id: number, answer: CauTraLoiNopBaiDTO) => request<{ dung: boolean; dapAnDungText: string; giaiThich: string | null }>(`/choi/luyentap/${id}`, { method: 'POST', body: JSON.stringify(answer) });
 
-export const nopBai = (data: {
+export interface QuizSubmissionPayload {
+  attemptId?: string;
   chuDeId: number;
   tenNguoiChoi: string;
   userId?: number | null;
   thoiGianLam: number;
   danhSachTraLoi: CauTraLoiNopBaiDTO[];
-}) =>
+}
+
+export const nopBai = (data: QuizSubmissionPayload) =>
   request<NopBaiResponseDTO>('/choi/nopbai', {
     method: 'POST',
     body: JSON.stringify(data),

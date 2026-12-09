@@ -1,3 +1,100 @@
+# Cập nhật LMS và nền dùng chung — 06/12/2026
+
+Phạm vi đợt này: sửa trực tiếp giao diện người học theo hai ảnh Desktop/Mobile mới; giữ ảnh mèo, chức năng Admin và dữ liệu hiện tại. Chưa commit/push/deploy trong đợt này, chưa chạy thao tác trên PostgreSQL Production.
+
+## Thay đổi giao diện và logic
+
+- Dùng chung `StudyBackground` cho Home, đăng nhập/đăng ký, Quiz, Result và bảng xếp hạng. Màu nền lấy từ trang đăng nhập: `#0f0c29 → #1a1048 → #24243e`, cùng ba màu glow cũ; họa tiết mờ, không nhận chuột. Lớp trang trí chạy theo chiều dài trang để tránh vệt ngắt khi chụp/đọc trang dài.
+- Home giữ logo, hai ảnh mèo hero, trích dẫn, menu/tìm kiếm/chủ đề/tính năng/banner/thống kê/footer. Chỉ chỉnh nền và chia hàng chủ đề cân đối theo số dữ liệu thật. Không thêm số liệu hoặc liên kết mạng xã hội.
+- Quiz Desktop bỏ sidebar cố định: một card rộng, lời động viên và bộ đếm số câu đã trả lời ở trên; đáp án ngắn 2×2, đáp án dài một cột. Nội dung dài cuộn trong card, thanh điều hướng nhỏ gọn luôn nằm trong viewport.
+- Thanh LMS có thông tin môn/chủ đề thực, menu câu hỏi, 3 số liền kề (38px), trước/tiếp và nộp bài. Popover Desktop/bottom sheet Mobile chứa toàn bộ câu, cuộn riêng, đóng bằng chọn câu/đóng/Escape/nhấn bên ngoài. Câu vừa trả lời vừa đánh dấu có cả màu và cờ vàng.
+- Mobile một cột, nút thao tác lớn; chuyển câu dài đưa viewport về đầu vùng câu hỏi, không bỏ mất đầu đề.
+- Xóa thực sự bộ đếm 20 giây, tự chuyển câu và tự nộp câu cuối. Draft v3 không lưu timer từng câu; nhận lại draft cũ, bỏ qua `remaining`, giữ đáp án/cờ/thứ tự/vị trí/thời điểm bắt đầu. Không tự xóa bài đang làm vì vượt giới hạn draft 3 giờ cũ.
+- Cho phép sửa lựa chọn cuối, bật/tắt từng đáp án nhiều lựa chọn, sửa điền từ và token; không khóa sau lần chọn đầu. Tiến độ tính theo số câu có đáp án, bỏ hết lựa chọn sẽ giảm tiến độ.
+- Xác nhận nộp có mèo và 4 thống kê; hủy giữ nguyên bài. Có ref chặn click nộp lặp, không tự replay POST; chỉ xóa draft sau phản hồi thành công. Lỗi mạng giữ bài và cho thử lại.
+- Backend bỏ thưởng theo tốc độ: mỗi câu đúng = **100 điểm**, sai/bỏ trống = 0; cả ba dạng dùng cùng quy tắc, nhiều đáp án phải khớp đủ tập đúng. Trường API `thoiGianTraLoi` giữ để tương thích client cũ nhưng không dùng chấm điểm. Tổng thời gian `thoiGianLam` tiếp tục lưu và hiển thị. XP của lần nộp mới theo điểm Backend, không cộng theo thao tác đổi đáp án.
+- Result giữ bố cục mèo giơ chân, toàn bộ review và câu “Mệt thì nghỉ một chút, rồi chúng ta lại cùng nhau cố gắng nhé!”. Không thay ảnh.
+
+## File sửa/thêm trong đợt này
+
+Frontend chính:
+
+- `frontend/src/components/StudyBackground.tsx`, `StudyBackground.css` (mới).
+- `frontend/src/screens/HomeScreen.tsx`, `HomeScreen.css`, `HomeClosing.css`.
+- `frontend/src/screens/LoginScreen.tsx`, `LeaderboardScreen.tsx`.
+- `frontend/src/screens/QuizScreen.tsx`, `QuizCats.css`, `frontend/src/quizDraft.ts`.
+- `frontend/src/screens/ResultScreen.tsx`, `ResultScreen.css`.
+
+Backend:
+
+- `backend/src/main/java/com/quiz/app/service/QuizPlayService.java`.
+- `backend/src/main/java/com/quiz/app/dto/NopBaiRequestDTO.java` (ghi chú trường thời gian legacy).
+
+Kiểm thử:
+
+- `backend/src/test/java/com/quiz/app/service/QuizPlayServiceTest.java`, `MultiAnswerServiceTest.java`, `PhaseDServiceTest.java`.
+- `frontend/tests/draft.test.cjs`.
+- `frontend/e2e/quiz.spec.ts`, `multi-answer.spec.ts`, `viewport.spec.ts`.
+- `frontend/e2e/lms-fixture.ts`, `lms.spec.ts` (mới; fixture ghi rõ là dữ liệu kiểm thử).
+- Báo cáo này: `RELEASE_REPORT.md`.
+
+Không sửa màn hình/API Admin, entity, schema, migration, domain, secret hoặc tài khoản đăng nhập. Các thay đổi Analytics, tài liệu và công cụ reset có sẵn trong working tree trước đợt này được giữ nguyên, không đưa vào phạm vi phát hành này.
+
+## Kết quả kiểm thử
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Backend toàn bộ unit/JPA/security/migration hiện có | 54 PASS, 0 fail/error/skip |
+| FullStackQaIT: PostgreSQL tạm riêng + HTTP Spring Boot + Playwright + rollback snapshot | 2/2 PASS; vòng cuối đạt sau khi sửa nền và bổ sung kiểm tra điểm/đầu câu |
+| Playwright đầy đủ | 53 PASS, 3 skip ở vòng cuối; 3 skip chỉ tránh lặp lại ma trận viewport ở 3 project khác |
+| Frontend Node tests | 29/29 PASS |
+| TypeScript `tsc --noEmit` | PASS |
+| Frontend production build + kiểm tra API trong bundle | PASS sau vòng cuối; bundle `index-2gfbon6L.js` và CSS `index-BkjnsmFm.css` |
+| Backend Maven package | PASS; `target/app-0.0.1-SNAPSHOT.jar` được tạo. Lần offline đầu thiếu plugin, đã tải từ Maven Central và chạy lại đạt |
+| Database Production / deployment | Không thực hiện; không có migration mới |
+
+Ma trận browser: 1920×1080, 1366×768, 1366×600, 1366×450, Mobile 360×800 / 390×844 / 430×932, thêm project Desktop 1440×900. Ma trận kiểm tra cả 20 câu ngắn và 200 câu với nội dung/đáp án dài, không tràn ngang, footer Desktop trong màn hình, câu cuối đọc được và danh sách 200 câu cuộn được.
+
+| Trường hợp bắt buộc | Bằng chứng kiểm thử |
+|---|---|
+| 1. Nền Home/Login/Register đồng nhất | Browser so sánh `backgroundImage` từ CSS thực |
+| 2. Mèo cũ giữ nguyên | Kiểm tra số ảnh hero, `complete`/`naturalWidth` và ảnh Quiz; không sửa file ảnh |
+| 3–5. Desktop/Mobile, thanh LMS gọn | Viewport matrix, screenshot và kiểm tra vị trí/chiều rộng/38px nút số |
+| 6–7. Mở toàn bộ danh sách và nhảy câu | Popover/bottom sheet, Escape, outside, chọn câu cuối và tự đóng |
+| 8. Không tự chuyển/nộp khi suy nghĩ lâu | Playwright clock tiến 75 giây, giữ nguyên câu và không có request nộp |
+| 9–10. Chọn A, quay lại đổi B, F5 và lưu B | UI fixture kiểm payload cuối; luồng HTTP thật kiểm Backend trả kết quả và snapshot |
+| 11. Nhiều đáp án | Bật/tắt, F5, gửi đủ tập đúng, thiếu/thừa không đúng; Admin xem lại trên PostgreSQL local |
+| 12. Đánh dấu | Giữ cờ qua F5, câu đồng thời answered/flagged, thống kê modal |
+| 13. Tiến độ | Đổi đáp án không tăng đếm; bỏ hết lựa chọn giảm số câu đã trả lời |
+| 14. Nộp khi còn câu trống | Modal đủ 4 số, cảnh báo, hủy không mất bài; lỗi 503 giả lập giữ draft, thử lại thành công |
+| 15. Chấm theo đáp án cuối | Backend test A→B, đúng tập nhiều đáp án, lưu snapshot một lần cho mỗi request; UI điểm chờ bằng response |
+| 16. Tổng thời gian | F5 giữ startedAt, payload/Result hiển thị thời gian; Backend giữ tổng thời gian và không thưởng tốc độ |
+| 17–18. Kích thước yêu cầu | Ma trận nêu trên |
+| 19. Console/Network/assets | Không `pageerror`, ảnh tải đúng trên luồng đã kiểm tra; các request API quan trọng được kiểm status; lỗi 503 là fixture có chủ đích |
+| 20. Production build | Vite + kiểm tra bundle, Maven package; không deploy |
+
+## Ảnh chụp và đối chiếu
+
+Ảnh lưu trong `backend/qa-results/lms-quiz-2026-12-06/`:
+
+- `home-desktop-1366.png` — Home dùng dữ liệu từ Backend local riêng.
+- `lms-1920-1080.png`, `lms-1366-768.png` — khung rộng, 2×2, thanh số nhỏ, không còn sidebar.
+- `lms-360-800.png`, `lms-390-844.png`, `lms-430-932.png` — Mobile một cột, mèo và đủ trước/tiếp/menu/nộp.
+- `lms-1366-600-long.png` — nội dung dài cuộn, nộp bài vẫn trong viewport.
+- `result-cats-desktop-1366.png` — Result bố cục mèo đã duyệt; đã chờ điểm animation bằng điểm API trước khi chụp.
+
+Đối chiếu: giữ nền tím trầm, card trong mờ, mèo sticker, lời động viên, ô đáp án và kiểu thanh LMS của mẫu. Có thêm nút nộp rõ ràng và tiến độ thực; tên/câu hỏi/số lượng lấy từ dữ liệu chạy thử, không chép các số trong ảnh thiết kế vào sản phẩm.
+
+## Migration, Production và giới hạn
+
+- **Không có migration mới**, không cập nhật/xóa dữ liệu Production. Không có cấu hình giới hạn tổng thời gian trong entity `ChuDe` hiện tại; chỉ bỏ giới hạn từng câu, không thêm luật thi mới.
+- Điểm cũ không tính lại. Bảng xếp hạng có thể đang chứa cả kết quả thưởng tốc độ cũ và kết quả 100 điểm/câu mới. Không tự sửa lịch sử người dùng.
+- Client chặn nhấp nộp nhiều lần và chỉ gửi đáp án cuối. API hiện chưa có attempt/idempotency key: nếu server commit xong nhưng mất phản hồi, thử lại thủ công có thể tạo thêm kết quả. Chưa bổ sung schema/API để bảo đảm exactly-once trong trường hợp đó.
+- Chưa chạy thiết bị iPhone/Safari thật; Mobile kiểm trên Chromium với viewport/touch. Chưa kiểm thử Production bản mới vì chưa deploy.
+- Các kiểm thử ghi dữ liệu chỉ chạy trên PostgreSQL cô lập, không dùng tài khoản/secret Production. Domain Cloudflare/Render và cấu hình hiện tại giữ nguyên. Khi phát hành cần đưa Backend chấm điểm mới và Frontend untimed lên cùng đợt để tránh Frontend mới gửi thời gian 0 tới Backend cũ còn thưởng tốc độ.
+
+---
+
 # Quiz ManhNhom — sửa lỗi và chuẩn bị deploy
 
 Ngày bàn giao: 14/10/2026. Source bao gồm các thay đổi C/D chưa commit ban đầu cùng những sửa lỗi tìm được trong phiên QA này. Không đổi React/Spring Boot/PostgreSQL hoặc thêm dạng nối đáp án.

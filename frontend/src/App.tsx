@@ -57,6 +57,8 @@ export default function App() {
   // Điểm kinh nghiệm và chuỗi hoàn thành
   const [xp, setXp] = useState(0);
   const [streak, setStreak] = useState(0);
+  // The server returns the same result ID on replay; award its session XP only once.
+  const rewardedResults = useRef(new Set<string>());
   const currentNavigation = useRef({ screen, selectedTopic, userId: currentUser?.id });
   currentNavigation.current = { screen, selectedTopic, userId: currentUser?.id };
 
@@ -126,8 +128,12 @@ export default function App() {
     try { sessionStorage.removeItem(activeTopicKey); } catch {}
     setLastResult(result);
 
-    setXp((previous) => previous + result.diemSo);
-    setStreak((previous) => previous + 1);
+    const rewardKey = `${currentUser?.id ?? 'guest'}:${result.ketQuaId}`;
+    if (!rewardedResults.current.has(rewardKey)) {
+      rewardedResults.current.add(rewardKey);
+      setXp((previous) => previous + result.diemSo);
+      setStreak((previous) => previous + 1);
+    }
 
     // Kích hoạt tuyết giấy trên màn hình kết quả
     setCelebrate(true);

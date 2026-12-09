@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Topic } from "../data";
 import {
   layNhomMon,
@@ -8,6 +8,7 @@ import {
 } from "../services/api";
 import StudyChatWidget from "../components/StudyChatWidget";
 import AnalyticsPrivacy from "../components/AnalyticsPrivacy";
+import StudyBackground from "../components/StudyBackground";
 import "./HomeScreen.css";
 import "./HomeClosing.css";
 
@@ -37,6 +38,13 @@ const scrollTo = (id: string) =>
   document
     .getElementById(id)
     ?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+// Distribute each responsive row evenly instead of leaving one topic on its own.
+function topicRowSize(total: number, index: number, maximum: number) {
+  const rows = Math.ceil(total / maximum);
+  const perRow = Math.floor(total / rows);
+  return index < (total % rows) * (perRow + 1) ? perRow + 1 : perRow;
+}
 
 export default function HomeScreen({
   topics,
@@ -118,7 +126,7 @@ export default function HomeScreen({
   );
   const featureAction = currentUser?.vaiTro === "ADMIN" ? onAdmin : undefined;
   return (
-    <div className="home-page">
+    <StudyBackground className="home-page">
       <header className="home-header">
         <div className="home-header-inner">
           <a
@@ -342,6 +350,11 @@ export default function HomeScreen({
             {filtered.map((t, i) => (
               <div
                 className={`home-topic-card home-tone-${i % 6}`}
+                style={{
+                  '--topic-desktop-columns': topicRowSize(filtered.length, i, 5),
+                  '--topic-tablet-columns': topicRowSize(filtered.length, i, 3),
+                  '--topic-mobile-columns': topicRowSize(filtered.length, i, 2),
+                } as CSSProperties}
                 key={t.id}
                 tabIndex={0}
                 onClick={() => onStart(t)}
@@ -520,6 +533,6 @@ export default function HomeScreen({
         </div>
       </footer>
       <div className="home-chat" ref={chatContainer}><StudyChatWidget /></div>
-    </div>
+    </StudyBackground>
   );
 }

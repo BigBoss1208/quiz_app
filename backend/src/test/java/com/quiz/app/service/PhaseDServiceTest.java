@@ -55,7 +55,7 @@ class PhaseDServiceTest {
             when(questions.findByChuDeIdOrderByThuTuAsc(1L)).thenReturn(List.of(q));when(results.save(any())).thenAnswer(i->i.getArgument(0));
             NopBaiRequestDTO.CauTraLoiDTO answer=new NopBaiRequestDTO.CauTraLoiDTO();answer.setCauHoiId(10L);answer.setDapAnId(100L);answer.setCauTraLoiText("中国");answer.setThuTuTokenIds(List.of(100L,101L));answer.setThoiGianTraLoi(5);
             NopBaiRequestDTO request=new NopBaiRequestDTO(1L,"Admin test",null,5,List.of(answer));
-            var result=play.nopBai(request);assertEquals(250,result.getDiemSo());assertEquals(1,result.getSoCauDung());assertTrue(result.getDanhSachCauHoi().isEmpty());
+            var result=play.nopBai(request);assertEquals(100,result.getDiemSo());assertEquals(1,result.getSoCauDung());assertTrue(result.getDanhSachCauHoi().isEmpty());
             q.getChuDe().setHienDapAnSauNop(true);assertEquals("Giải thích bí mật",play.nopBai(request).getDanhSachCauHoi().get(0).getGiaiThich());
         }
     }

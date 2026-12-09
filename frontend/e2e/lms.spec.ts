@@ -1,0 +1,125 @@
+import { test, expect } from '@playwright/test';
+import { installQuizFixture, listToggle, nextButton, previousButton, startFixture, submitButton } from './lms-fixture';
+
+test('LMS fixture: home, login and registration share the approved background without replacing cats', async ({ page }) => {
+  const { apiErrors } = await installQuizFixture(page);
+  await page.goto('/');
+  const palette = await page.locator('.study-page').evaluate(element => getComputedStyle(element).backgroundImage);
+  await expect(page.locator('.home-hero-cats img')).toHaveCount(2);
+  await expect.poll(() => page.locator('.home-hero-cats img').evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await page.screenshot({ path: `test-results/lms-home-${test.info().project.name}.png`, fullPage: true });
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  expect(await page.locator('.study-page').evaluate(element => getComputedStyle(element).backgroundImage)).toBe(palette);
+  await page.getByRole('button', { name: '✨ Chưa có tài khoản? Đăng ký ngay', exact: true }).click();
+  expect(await page.locator('.study-page').evaluate(element => getComputedStyle(element).backgroundImage)).toBe(palette);
+  await expect(page.getByPlaceholder('Ví dụ: Minh Khoa')).toBeVisible();
+  await page.getByRole('button', { name: '👤 Chơi thử không cần tài khoản', exact: true }).click();
+  await expect(page.locator('.home-hero-cats img')).toHaveCount(2);
+  expect(apiErrors).toEqual([]);
+});
+
+test('LMS fixture: unlimited thinking time, editable answers, draft, progress and final-answer submission', async ({ page }) => {
+  const { submissions, apiErrors } = await installQuizFixture(page);
+  await page.clock.install();
+  await startFixture(page);
+  await page.clock.fastForward(75_000);
+  await expect(page.locator('#quiz-question-title')).toHaveText('LMS: 7 × 8 bằng bao nhiêu?');
+  await expect(page.locator('.quiz-clock')).toHaveCount(0);
+  expect(submissions).toHaveLength(0);
+  await page.locator('.quiz-answer').nth(0).click();
+  await page.getByTitle('Đánh dấu câu này để xem lại sau').click();
+  await expect(page.getByRole('progressbar', { name: 'Tiến độ bài làm' })).toHaveAttribute('aria-valuenow', '1');
+  await nextButton(page).click();
+  await nextButton(page).click(); // Skip a completely unanswered multi-select question.
+  await previousButton(page).click();
+  await previousButton(page).click();
+  await expect(page.locator('.quiz-answer').nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.quiz-answer').nth(1).click();
+  await expect(page.locator('.quiz-answer.is-selected')).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('.quiz-answer').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTitle('Đánh dấu câu này để xem lại sau')).toContainText('Đã đánh dấu');
+  await listToggle(page).click();
+  const first = page.locator('.quiz-question-list .quiz-question-number').nth(0);
+  await expect(first).toHaveClass(/is-answered/);
+  await expect(first).toHaveClass(/is-flagged/);
+  await page.locator('.quiz-question-list .quiz-question-number').nth(1).click();
+  await expect(page.locator('.quiz-palette-panel')).toHaveCount(0);
+  await page.locator('.quiz-answer').nth(0).click();
+  await page.locator('.quiz-answer').nth(2).click();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2');
+  await page.locator('.quiz-answer').nth(0).click();
+  await page.locator('.quiz-answer').nth(2).click();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
+  await page.locator('.quiz-answer').nth(0).click();
+  await page.locator('.quiz-answer').nth(2).click();
+  await nextButton(page).click();
+  await page.getByPlaceholder('Nhập câu trả lời của bạn...').fill('中国');
+  await nextButton(page).click();
+  for (const token of ['我', '学习', '中文']) await page.getByRole('button', { name: token, exact: true }).click();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '4');
+  await submitButton(page).click();
+  await page.getByRole('button', { name: 'Xác nhận nộp bài', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Xem lại bài làm', exact: true })).toBeVisible();
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0].danhSachTraLoi.find(a => a.cauHoiId === 701)?.dapAnId).toBe(7011);
+  expect(submissions[0].danhSachTraLoi.find(a => a.cauHoiId === 702)?.dapAnIds?.sort()).toEqual([7020, 7022]);
+  expect(submissions[0].thoiGianLam).toBeGreaterThanOrEqual(75);
+  await expect(page.locator('.result-time')).toContainText(`${submissions[0].thoiGianLam}s`);
+  await expect(page.locator('.result-stat-card').filter({ hasText: 'Trả lời đúng' }).first()).toContainText('4');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('quiz_draft_71_guest'))).toBeNull();
+  expect(apiErrors).toEqual([]);
+});
+
+test('LMS fixture: confirmation cancellation and failed submit preserve final answers for a single retry', async ({ page }) => {
+  const { submissions, apiErrors } = await installQuizFixture(page, { failFirstSubmission: true });
+  await startFixture(page);
+  await page.locator('.quiz-answer').nth(1).click();
+  await page.getByTitle('Đánh dấu câu này để xem lại sau').click();
+  await submitButton(page).click();
+  const modal = page.locator('.quiz-modal-card');
+  await expect(modal).toContainText('Bạn vẫn còn câu hỏi chưa trả lời. Hãy kiểm tra lại trước khi nộp bài nhé!');
+  for (const [label, count] of [['Tổng số', '4'], ['Đã làm', '1'], ['Chưa làm', '3'], ['Đánh dấu', '1']]) {
+    await expect(modal.locator('.quiz-modal-stat-box').filter({ hasText: label }).locator('strong')).toHaveText(count);
+  }
+  await page.getByRole('button', { name: 'Tiếp tục làm bài', exact: true }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(page.locator('.quiz-answer').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  expect(submissions).toHaveLength(0);
+  await submitButton(page).click();
+  await page.getByRole('button', { name: 'Xác nhận nộp bài', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('QA simulated offline response');
+  expect(submissions).toHaveLength(1);
+  await expect(page.locator('.quiz-answer').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(page.locator('.quiz-answer').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await submitButton(page).click();
+  await page.getByRole('button', { name: 'Xác nhận nộp bài', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Xem lại bài làm', exact: true })).toBeVisible();
+  expect(submissions).toHaveLength(2);
+  expect(submissions[0].attemptId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(submissions[1].attemptId).toBe(submissions[0].attemptId);
+  expect(submissions[1].danhSachTraLoi).toEqual(submissions[0].danhSachTraLoi);
+  expect(apiErrors).toEqual([]);
+});
+
+test('LMS fixture: all questions open on demand, Escape/outside/select close the floating list', async ({ page }) => {
+  const { apiErrors } = await installQuizFixture(page);
+  await startFixture(page);
+  await expect(page.locator('.quiz-palette-panel')).toHaveCount(0);
+  await listToggle(page).click();
+  await expect(page.getByRole('heading', { name: 'Danh sách câu hỏi', exact: true })).toBeVisible();
+  await expect(page.locator('.quiz-question-list .quiz-question-number')).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.quiz-palette-panel')).toHaveCount(0);
+  await listToggle(page).click();
+  await page.locator('.quiz-palette-overlay').click({ position: { x: 4, y: 4 } });
+  await expect(page.locator('.quiz-palette-panel')).toHaveCount(0);
+  await listToggle(page).click();
+  await page.locator('.quiz-question-list .quiz-question-number').nth(3).click();
+  await expect(page.locator('#quiz-question-title')).toHaveText('LMS: Sắp xếp câu');
+  await expect(page.locator('.quiz-palette-panel')).toHaveCount(0);
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '0');
+  await expect(previousButton(page)).toBeEnabled();
+  expect(apiErrors).toEqual([]);
+});

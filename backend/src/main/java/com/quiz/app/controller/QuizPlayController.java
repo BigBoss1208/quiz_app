@@ -6,6 +6,7 @@ import com.quiz.app.dto.NopBaiResponseDTO;
 import com.quiz.app.dto.TraLoiRequestDTO;
 import com.quiz.app.dto.TraLoiResponseDTO;
 import com.quiz.app.service.QuizPlayService;
+import com.quiz.app.service.QuizSubmissionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -19,6 +20,7 @@ import java.util.List;
 public class QuizPlayController {
 
     private final QuizPlayService quizPlayService;
+    private final QuizSubmissionService quizSubmissionService;
     private final com.quiz.app.repository.NguoiDungRepository nguoiDungRepository;
 
     @PostMapping("/luyentap/{id}")
@@ -43,7 +45,7 @@ public class QuizPlayController {
                 request.setTenNguoiChoi(user.getHoTen());
             });
         }
-        return ResponseEntity.ok(quizPlayService.nopBai(request));
+        return ResponseEntity.ok(quizSubmissionService.nopBai(request));
     }
 
     // Gửi đáp án đã chọn, nhận về đúng/sai

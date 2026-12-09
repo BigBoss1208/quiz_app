@@ -13,7 +13,8 @@ test('registration, role protection, three kinds, grading and score-only policy'
   const qs=await (await request.get(`${api}/cauhoi/chude/${topic.id}`,{headers})).json();expect(new Set(qs.map((q:any)=>q.loaiCauHoi)).size).toBe(3);
   const play=await (await request.get(`${api}/choi/chude/${topic.id}/cauhoi`)).json();expect(JSON.stringify(play)).not.toMatch(/laDapAnDung|giaiThich|thuTu/);
   const answers=qs.map((q:any)=>({cauHoiId:q.id,thoiGianTraLoi:5,dapAnId:q.loaiCauHoi==='TRAC_NGHIEM'?q.danhSachDapAn.find((a:any)=>a.laDapAnDung).id:null,cauTraLoiText:q.loaiCauHoi==='DIEN_TU'?'中国':null,thuTuTokenIds:q.loaiCauHoi==='SAP_XEP'?[...q.danhSachDapAn].sort((a:any,b:any)=>a.thuTu-b.thuTu).map((a:any)=>a.id):null}));
-  const submission={chuDeId:topic.id,tenNguoiChoi:'QA test',thoiGianLam:15,danhSachTraLoi:answers};const result=await (await request.post(`${api}/choi/nopbai`,{data:submission})).json();expect(result.diemSo).toBe(qs.length*250);expect(result.soCauDung).toBe(qs.length);
+  const submission={chuDeId:topic.id,tenNguoiChoi:'QA test',thoiGianLam:15,danhSachTraLoi:answers};const result=await (await request.post(`${api}/choi/nopbai`,{data:submission})).json();expect(result.diemSo).toBe(qs.length*100);expect(result.soCauDung).toBe(qs.length);
+  const slow=await (await request.post(`${api}/choi/nopbai`,{data:{...submission,thoiGianLam:3600,danhSachTraLoi:answers.map((a:any)=>({...a,thoiGianTraLoi:1200}))}})).json();expect(slow.diemSo).toBe(result.diemSo);expect(slow.soCauDung).toBe(qs.length);expect(slow.thoiGianLam).toBe(3600);
   const config=await (await request.get(`${api}/chude/${topic.id}`)).json();expect((await request.put(`${api}/chude/${topic.id}`,{headers,data:{...config,hienDapAnSauNop:false,choPhepXemDapAn:false}})).status()).toBe(200);
   const hidden=await (await request.post(`${api}/choi/nopbai`,{data:submission})).json();expect(hidden.danhSachCauHoi).toEqual([]);expect((await request.post(`${api}/choi/luyentap/${qs[0].id}`,{data:answers[0]})).status()).toBe(403);
   expect((await request.put(`${api}/chude/${topic.id}`,{headers,data:config})).status()).toBe(200);
@@ -25,16 +26,18 @@ test('registration, role protection, three kinds, grading and score-only policy'
     expect((await request.put(`${api}/cauhoi/${question.id}`,{headers,data:{...question,noiDungCauHoi:`QA edited ${kind}`}})).status()).toBe(200);expect((await (await request.get(`${api}/cauhoi/${question.id}`,{headers})).json()).noiDungCauHoi).toBe(`QA edited ${kind}`);expect((await request.delete(`${api}/cauhoi/${question.id}`,{headers})).status()).toBe(204);
   }
 });
-test('customer plays all kinds, flags, countdown, F5 draft and submit modal',async({page,request})=>{
+test('customer plays all kinds, flags, editable answers, F5 draft and submit modal',async({page,request})=>{
   const user=await login(request);await page.addInitScript(u=>localStorage.setItem('quiz_auth',JSON.stringify(u)),user);
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('/');
   await page.getByRole('heading',{name:'QA Demo',exact:true}).click();await expect(page.getByRole('heading',{name:'QA: Thủ đô Việt Nam?'})).toBeVisible();
   if (page.viewportSize()!.width >= 1024) {
-    const main=await page.locator('.quiz-main').boundingBox(); const side=await page.locator('.quiz-sidebar').boundingBox(); const layout=await page.locator('.quiz-layout').boundingBox();
-    expect(main!.width/(main!.width+side!.width)).toBeCloseTo(.65,2); expect(side!.x).toBeGreaterThan(main!.x+main!.width); expect(layout!.width).toBeGreaterThan(page.viewportSize()!.width*.94);
+    const main=await page.locator('.quiz-main').boundingBox(); const layout=await page.locator('.quiz-layout').boundingBox();
+    expect(main!.width).toBeGreaterThan(page.viewportSize()!.width*.8); expect(layout!.width).toBeGreaterThan(page.viewportSize()!.width*.9);
+    await expect(page.locator('.quiz-palette-panel')).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.screenshot({path:`test-results/quiz-${test.info().project.name}.png`,fullPage:true});
+  await page.getByRole('button',{name:/Huế/}).click();
   await page.getByRole('button',{name:/Hà Nội/}).click();
   const flag=page.getByTitle('Đánh dấu câu này để xem lại sau');await flag.click();
   const next=page.getByRole('button',{name:/Câu tiếp|Tiếp theo/}).first();await next.click();
@@ -42,9 +45,12 @@ test('customer plays all kinds, flags, countdown, F5 draft and submit modal',asy
   await page.reload();await expect(page.getByPlaceholder(/Nhập.*trả lời|Nhập.*đáp án|Nhập.*từ/i)).toHaveValue('中国');
   await page.getByRole('button',{name:/Câu tiếp|Tiếp theo/}).first().click();
   for(const word of ['我','学习','中文'])await page.getByRole('button',{name:word,exact:true}).click();
-  await page.getByRole('button',{name:/Nộp bài/}).first().click();await expect(page.getByRole('heading',{name:/Nộp bài|nộp bài/})).toBeVisible();await page.getByRole('button',{name:'Xác nhận nộp bài',exact:true}).click();
+  await page.getByRole('button',{name:/Nộp bài/}).first().click();await expect(page.getByRole('heading',{name:/Nộp bài|nộp bài/})).toBeVisible();
+  const submittedResponse=page.waitForResponse(response=>response.url().endsWith('/api/choi/nopbai')&&response.request().method()==='POST');
+  await page.getByRole('button',{name:'Xác nhận nộp bài',exact:true}).click();
+  const submittedResult=await (await submittedResponse).json();
   await expect(page.getByRole('heading',{name:'Xem lại bài làm'})).toBeVisible();
-  await expect(page.locator('.result-score-value')).not.toHaveText('0');
+  await expect(page.locator('.result-score-value')).toHaveText(String(submittedResult.diemSo));
   await expect(page.locator('.result-review article')).toHaveCount(3);
   await page.screenshot({path:`test-results/result-cats-${test.info().project.name}.png`,fullPage:true});
   await page.getByRole('button',{name:/Quay về trang chủ/}).click(); await page.getByRole('button',{name:'Kết quả',exact:true}).click(); await expect(page.getByRole('heading',{name:'Xem lại bài làm'})).toBeVisible();

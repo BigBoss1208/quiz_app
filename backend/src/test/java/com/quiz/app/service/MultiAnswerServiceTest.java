@@ -37,7 +37,7 @@ class MultiAnswerServiceTest {
         CauHoi q = fixture(); QuestionValidator.validate(q);
         assertTrue(play.layCauHoiDeChoi(1L).get(0).isNhieuDapAn());
         var result = play.nopBai(input(List.of(101L,100L)));
-        assertEquals(250,result.getDiemSo()); assertEquals(1,result.getSoCauDung());
+        assertEquals(100,result.getDiemSo()); assertEquals(1,result.getSoCauDung());
         var review = result.getDanhSachCauHoi().get(0);
         assertEquals(List.of(101L,100L), review.getDapAnDaChonIds());
         assertEquals(List.of(100L,101L), review.getDapAnDungIds());

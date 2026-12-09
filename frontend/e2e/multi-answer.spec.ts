@@ -49,7 +49,7 @@ test('Admin creates multiple correct answers; USER selects both, restores draft,
   await options.filter({hasText:'4'}).click();await expect(page.locator('.quiz-answer.is-selected')).toHaveCount(1);
   await options.filter({hasText:'4'}).click();await page.reload();
   await expect(page.locator('.quiz-answer.is-selected')).toHaveCount(2);
-  await page.getByRole('button',{name:page.viewportSize()!.width >= 1024 ? '↗ Nộp bài ngay' : 'Nộp bài',exact:true}).click();
+  await page.locator('.quiz-navigation').getByRole('button',{name:/Nộp bài/}).click();
   const submitted=page.waitForResponse(r=>r.url().endsWith('/api/choi/nopbai'));
   await page.getByRole('button',{name:'Xác nhận nộp bài',exact:true}).click();
   const result=await (await submitted).json();expect(result.soCauDung).toBe(1);

@@ -156,7 +156,7 @@
 .home-closing-footer {
   position: relative;
   border-top: 1px solid #393558;
-  background: #0d1025;
+  background: transparent;
   color: #c4c4d8;
   overflow: hidden;
 }

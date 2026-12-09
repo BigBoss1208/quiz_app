@@ -30,8 +30,9 @@ class QuizPlayServiceTest {
     private final CauHoiRepository cauHoiRepository = mock(CauHoiRepository.class);
     private final DapAnRepository dapAnRepository = mock(DapAnRepository.class);
     private final KetQuaRepository ketQuaRepository = mock(KetQuaRepository.class);
+    private final BaiLamAdminService baiLamAdminService = mock(BaiLamAdminService.class);
     private final QuizPlayService service = new QuizPlayService(
-            chuDeRepository, cauHoiRepository, dapAnRepository, ketQuaRepository, mock(BaiLamAdminService.class));
+            chuDeRepository, cauHoiRepository, dapAnRepository, ketQuaRepository, baiLamAdminService);
 
     @Test
     void nopBaiGradesAllQuestionsAndReturnsReviewOnlyAfterSubmission() {
@@ -67,7 +68,7 @@ class QuizPlayServiceTest {
         NopBaiResponseDTO result = service.nopBai(request);
 
         assertEquals(9L, result.getKetQuaId());
-        assertEquals(260, result.getDiemSo());
+        assertEquals(100, result.getDiemSo());
         assertEquals(3, result.getTongSoCauHoi());
         assertEquals(1, result.getSoCauDung());
         assertEquals(1, result.getSoCauSai());
@@ -155,6 +156,74 @@ class QuizPlayServiceTest {
 
         assertThrows(ResponseStatusException.class, () -> service.nopBai(request));
         verify(ketQuaRepository, never()).save(any(KetQua.class));
+    }
+
+    @Test
+    void timeSpentDoesNotChangeGradesForAnyQuestionTypeOrMultipleChoice() {
+        ChuDe topic = new ChuDe();
+        topic.setId(1L);
+        List<CauHoi> questions = List.of(
+                question(101L, topic, CauHoi.LoaiCauHoi.TRAC_NGHIEM, answer(1001L, true), answer(1002L, false)),
+                question(102L, topic, CauHoi.LoaiCauHoi.TRAC_NGHIEM, answer(1003L, true), answer(1004L, true), answer(1005L, false)),
+                question(103L, topic, CauHoi.LoaiCauHoi.DIEN_TU, new DapAn(1006L, "Việt Nam", true, null, null)),
+                question(104L, topic, CauHoi.LoaiCauHoi.SAP_XEP,
+                        new DapAn(1007L, "Tôi", true, 0, null), new DapAn(1008L, "học", true, 1, null)));
+        when(chuDeRepository.findById(1L)).thenReturn(Optional.of(topic));
+        when(cauHoiRepository.findByChuDeIdOrderByThuTuAsc(1L)).thenReturn(questions);
+        when(ketQuaRepository.save(any(KetQua.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        for (int duration : new int[]{0, 19, 20, 3_600, Integer.MAX_VALUE}) {
+            var single = new NopBaiRequestDTO.CauTraLoiDTO(101L, 1001L, duration);
+            var multi = new NopBaiRequestDTO.CauTraLoiDTO();
+            multi.setCauHoiId(102L); multi.setDapAnIds(List.of(1004L, 1003L)); multi.setThoiGianTraLoi(duration);
+            var fill = new NopBaiRequestDTO.CauTraLoiDTO(103L, "việt nam", duration);
+            var ordering = new NopBaiRequestDTO.CauTraLoiDTO(104L, List.of(1007L, 1008L), duration);
+            var result = service.nopBai(new NopBaiRequestDTO(1L, "Learner", null, duration, List.of(single, multi, fill, ordering)));
+
+            assertEquals(400, result.getDiemSo());
+            assertEquals(4, result.getSoCauDung());
+            assertEquals(duration, result.getThoiGianLam());
+        }
+    }
+
+    @Test
+    void onlyTheFinalRevisedAnswerIsGradedAndSavedOnce() {
+        ChuDe topic = new ChuDe();
+        topic.setId(1L);
+        CauHoi q = question(101L, topic, CauHoi.LoaiCauHoi.TRAC_NGHIEM,
+                answer(1001L, false), answer(1002L, true));
+        when(chuDeRepository.findById(1L)).thenReturn(Optional.of(topic));
+        when(cauHoiRepository.findByChuDeIdOrderByThuTuAsc(1L)).thenReturn(List.of(q));
+        when(ketQuaRepository.save(any(KetQua.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var answer = new NopBaiRequestDTO.CauTraLoiDTO(101L, 1001L, 3);
+        // Editing before submission replaces A with B instead of adding another answer row.
+        answer.setDapAnId(1002L);
+        answer.setThoiGianTraLoi(600);
+        var result = service.nopBai(new NopBaiRequestDTO(1L, "Learner", null, 620, List.of(answer)));
+
+        assertEquals(100, result.getDiemSo());
+        assertEquals(1002L, result.getDanhSachCauHoi().get(0).getDapAnDaChonId());
+        assertEquals(620, result.getThoiGianLam());
+        verify(ketQuaRepository).save(any(KetQua.class));
+        verify(baiLamAdminService).luu(any(KetQua.class), org.mockito.ArgumentMatchers.argThat(snapshot ->
+                snapshot.getDiemSo() == 100 && snapshot.getDanhSachCauHoi().size() == 1
+                        && snapshot.getDanhSachCauHoi().get(0).getDapAnDaChonId().equals(1002L)));
+    }
+
+    @Test
+    void duplicateAnswersForOneQuestionAreRejectedWithoutSavingAResult() {
+        ChuDe topic = new ChuDe();
+        topic.setId(1L);
+        when(chuDeRepository.findById(1L)).thenReturn(Optional.of(topic));
+        when(cauHoiRepository.findByChuDeIdOrderByThuTuAsc(1L)).thenReturn(List.of());
+        var request = new NopBaiRequestDTO(1L, "Learner", null, 60, List.of(
+                new NopBaiRequestDTO.CauTraLoiDTO(101L, 1001L, 2),
+                new NopBaiRequestDTO.CauTraLoiDTO(101L, 1002L, 50)));
+
+        assertThrows(ResponseStatusException.class, () -> service.nopBai(request));
+        verify(ketQuaRepository, never()).save(any(KetQua.class));
+        verify(baiLamAdminService, never()).luu(any(), any());
     }
 
     private static CauHoi question(Long id, ChuDe topic, CauHoi.LoaiCauHoi loai, DapAn... answers) {
