@@ -68,7 +68,8 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
   const exitDialog = useRef<HTMLDivElement>(null);
   const mainContent = useRef<HTMLElement>(null);
   const checkingPractice = useRef(false);
-  const advanceFrom = useRef<number | null>(null);
+  const [advance, setAdvance] = useState<{ index: number; deadline: number } | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(10);
 
   useEffect(() => {
     const main = mainContent.current;
@@ -165,17 +166,27 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
 
   const goToQuestion = (nextIndex: number) => {
     if (checkingPractice.current || nextIndex < 0 || nextIndex >= questions.length || nextIndex === current) return;
+    setAdvance(null);
     setTransitionDirection(nextIndex > current ? 'next' : 'previous');
     setCurrent(nextIndex);
     setMobileNavigationOpen(false);
   };
 
   useEffect(() => {
-    if (!review || advanceFrom.current !== current || current >= questions.length - 1) return;
-    advanceFrom.current = null;
-    const timer = window.setTimeout(() => setCurrent(index => index === current ? index + 1 : index), 2000);
-    return () => window.clearTimeout(timer);
-  }, [review, current, questions.length]);
+    if (!review || !advance || advance.index !== current || showConfirmSubmit || showExitConfirm) return;
+    const tick = () => {
+      const remaining = Math.max(0, advance.deadline - Date.now());
+      setSecondsLeft(Math.ceil(remaining / 1000));
+      if (remaining === 0) {
+        setAdvance(null);
+        setTransitionDirection('next');
+        setCurrent(index => index === advance.index ? index + 1 : index);
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 100);
+    return () => window.clearInterval(timer);
+  }, [review, advance, current, showConfirmSubmit, showExitConfirm]);
 
   const gradePractice = async (answer: QuestionAnswerState) => {
     if (!question || answersLocked || checkingPractice.current) return;
@@ -188,8 +199,11 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
         cauHoiId: id, dapAnId: answer.dapAnId, dapAnIds: answer.dapAnIds,
         cauTraLoiText: answer.textAnswer, thuTuTokenIds: answer.tokenIds, thoiGianTraLoi: 0,
       });
-      advanceFrom.current = current;
       setPractice(previous => ({ ...previous, [id]: result }));
+      if (current < questions.length - 1) {
+        setSecondsLeft(10);
+        setAdvance({ index: current, deadline: Date.now() + 10_000 });
+      }
     } catch {
       setError('Chưa chấm được câu này. Hãy thử lại.');
     } finally {
@@ -627,6 +641,7 @@ export default function QuizScreen({ topic, currentUser, onFinish, onBack }: Pro
                 <div role="status" className={`quiz-practice-feedback ${review.dung ? 'is-right' : 'is-wrong'}`}>
                   <img src={review.dung ? '/images/cat-result-cheer.webp' : '/images/cat-question-sticker.webp'} alt="" />
                   <div><strong>{review.dung ? '✦ Đỉnh nóc, kịch trần! 🔥 · +100 điểm' : 'Úi, sai mất tiu rồi! 🥺'}</strong>
+                  {advance?.index === current && <small className="quiz-practice-countdown" aria-live="off">Tự chuyển câu sau {secondsLeft}s</small>}
                   {!review.dung && <p>Đáp án đúng: {review.dapAnDungText}</p>}</div>
                 </div>
               ) : (question.nhieuDapAn || question.loaiCauHoi === 'DIEN_TU' || question.loaiCauHoi === 'SAP_XEP') && (

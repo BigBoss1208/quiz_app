@@ -240,3 +240,10 @@
   .quiz-lms .quiz-practice-feedback.is-right { border-color: #4ade8055; background: #14532d45; }
   .quiz-lms .quiz-practice-feedback img { width: clamp(60px, 6vw, 96px); height: 100%; }
 }
+
+.quiz-lms .quiz-practice-countdown { display: block; font-size: 12px; line-height: 1.25; color: #d9c9ef; }
+@media (min-width: 1024px) {
+  .quiz-page.quiz-lms { padding-inline: clamp(14px, 1.7vw, 32px); }
+  .quiz-page.quiz-lms .quiz-header { padding-block: 9px 7px; }
+  .quiz-page.quiz-lms .quiz-main { padding-bottom: 9px; }
+}
